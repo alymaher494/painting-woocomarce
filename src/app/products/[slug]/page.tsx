@@ -17,7 +17,7 @@ interface ProductInfo {
   baseSetupFee: number;
   isPresetOnly?: boolean;
   isFixedDesign?: boolean;
-  presets?: { label: string; desc: string; w: number; h: number; price: number }[];
+  presets?: { label: string; desc: string; w: number; h: number; price: number; tierPrices?: Record<number, number> }[];
   minWidth?: number;
   minHeight?: number;
   maxWidth?: number;
@@ -111,24 +111,61 @@ const PRODUCT_DATA: Record<string, ProductInfo> = {
     ]
   },
   "aufkleber-auflagen": {
-    name: "Sticker mit festen Auflagen",
-    category: "Aufkleber mit bestimmten Auflagen",
+    name: "Aufkleber mit festen Auflagen",
+    category: "Aufkleber",
     image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&auto=format&fit=crop&q=80",
     thumbnails: [
       "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=150&auto=format&fit=crop&q=80"
     ],
     baseCm2Price: 0.0035,
-    baseSetupFee: 3.50,
+    baseSetupFee: 0.00,
     isPresetOnly: true,
-    isRestrictedQuantities: true, // Only specific quantities allowed
-    allowedQuantities: [2, 6, 10, 12, 25, 50],
+    isRestrictedQuantities: true,
+    minQuantity: 10,
+    allowedQuantities: [10, 50, 100, 200, 500, 1000],
+    specifications: [
+      "Preise inklusive 19% MwSt.",
+      "Druckfertiges Motiv pro Bestellung",
+      "Für Innen- und Außenbereich geeignet",
+      "Kratz- und UV-beständige Haftfolie"
+    ],
     presets: [
-      { label: "Format A8 (5.2x7.4 cm)", desc: "Standard small card", w: 5.2, h: 7.4, price: 4.50 },
-      { label: "Format A7 (7.4x10.5 cm)", desc: "Medium flyer size", w: 7.4, h: 10.5, price: 8.90 }
+      {
+        label: "A8 (5,2 × 7,4 cm)",
+        desc: "Kompakt / Mini-Sticker",
+        w: 5.2,
+        h: 7.4,
+        price: 10.00,
+        tierPrices: { 10: 10.00, 50: 15.00, 100: 20.00, 200: 25.00, 500: 35.00, 1000: 45.00 }
+      },
+      {
+        label: "A7 (7,4 × 10,5 cm)",
+        desc: "Taschenformat / Flyer",
+        w: 7.4,
+        h: 10.5,
+        price: 12.00,
+        tierPrices: { 10: 12.00, 50: 20.00, 100: 27.00, 200: 35.00, 500: 45.00, 1000: 60.00 }
+      },
+      {
+        label: "A6 (10,5 × 14,8 cm)",
+        desc: "Postkartenformat",
+        w: 10.5,
+        h: 14.8,
+        price: 15.00,
+        tierPrices: { 10: 15.00, 50: 25.00, 100: 35.00, 200: 45.00, 500: 65.00, 1000: 95.00 }
+      },
+      {
+        label: "A5 (14,8 × 21 cm)",
+        desc: "Großformat / Bogen",
+        w: 14.8,
+        h: 21.0,
+        price: 20.00,
+        tierPrices: { 10: 20.00, 50: 30.00, 100: 45.00, 200: 60.00, 500: 95.00, 1000: 140.00 }
+      }
     ],
     materials: [
-      { name: "Haftfolie transparent", desc: "Transparent borderless look", extraFactor: 1.0 },
-      { name: "Haftfolie Weißmatt", desc: "Classic white background", extraFactor: 1.0 }
+      { name: "Weiße Haftfolie", desc: "Klassischer weißer Hintergrund, blickdicht & wetterfest", extraFactor: 1.0 },
+      { name: "Transparente Haftfolie", desc: "Durchsichtige Folie für rahmenlosen Look & Glasflächen", extraFactor: 1.20 }
     ]
   },
   "acrylglas": {
@@ -323,50 +360,65 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     let rawPrintCost = 0;
     const materialFactor = product.materials.find((m: any) => m.name === selectedMaterial)?.extraFactor || 1.0;
 
-    if (product.isPresetOnly && product.presets) {
-      const activePreset = product.presets.find((p: any) => p.w === width && p.h === height) || product.presets[0];
-      rawPrintCost = activePreset.price * materialFactor;
-    } else {
-      const area = width * height;
-      rawPrintCost = area * product.baseCm2Price * materialFactor;
-    }
-
-    let baseSetup = product.baseSetupFee;
-
-    // Delivery fee tiers
+    // Check if current preset has an exact gross price tier matrix defined
+    const activePreset = product.presets?.find((p: any) => p.w === width && p.h === height) || product.presets?.[0];
+    
+    // Additional delivery & service fees
     let deliveryFee = 0;
     if (delivery === "priority") deliveryFee = 15.0;
     else if (delivery === "48h") deliveryFee = 25.0;
     else if (delivery === "24h") deliveryFee = 45.0;
 
-    // Additional services
     const checkFee = qualityCheck ? 2.50 : 0;
     const invoiceFee = postInvoice ? 1.50 : 0;
-    const grommetsFee = (product.hasGrommetsOption && hasGrommets) ? 5.00 : 0; // Type 3 surcharge
+    const grommetsFee = (product.hasGrommetsOption && hasGrommets) ? 5.00 : 0;
+    const extraServices = checkFee + invoiceFee + deliveryFee + grommetsFee;
 
-    // Bulk discount tiers based on quantity
-    let bulkDiscountFactor = 1.0;
-    if (quantity >= 500) bulkDiscountFactor = 0.45;
-    else if (quantity >= 250) bulkDiscountFactor = 0.62;
-    else if (quantity >= 100) bulkDiscountFactor = 0.85;
-    else if (quantity >= 50) bulkDiscountFactor = 0.95;
+    if (product.isPresetOnly && activePreset?.tierPrices && activePreset.tierPrices[quantity] !== undefined) {
+      // Direct Gesamtpreis matrix (values are gross inklusive 19% MwSt)
+      const baseGrossTier = activePreset.tierPrices[quantity] * materialFactor;
+      const totalGross = baseGrossTier + extraServices;
+      const totalNet = totalGross / 1.19;
+      const totalVat = totalGross - totalNet;
 
-    const netSingle = (rawPrintCost * bulkDiscountFactor) + baseSetup + checkFee + invoiceFee + deliveryFee + grommetsFee;
-    let netTotal = netSingle * quantity;
+      setPricing({
+        net: parseFloat(totalNet.toFixed(2)),
+        vat: parseFloat(totalVat.toFixed(2)),
+        gross: parseFloat(totalGross.toFixed(2)),
+      });
+    } else {
+      if (product.isPresetOnly && product.presets) {
+        rawPrintCost = (activePreset?.price || 0) * materialFactor;
+      } else {
+        const area = width * height;
+        rawPrintCost = area * product.baseCm2Price * materialFactor;
+      }
 
-    // Enforce Minimum Price for Custom sizes (Type 2: minNetPrice = 15.00)
-    if (product.minNetPrice && netTotal < product.minNetPrice) {
-      netTotal = product.minNetPrice;
+      let baseSetup = product.baseSetupFee;
+
+      // Bulk discount tiers based on quantity
+      let bulkDiscountFactor = 1.0;
+      if (quantity >= 500) bulkDiscountFactor = 0.45;
+      else if (quantity >= 250) bulkDiscountFactor = 0.62;
+      else if (quantity >= 100) bulkDiscountFactor = 0.85;
+      else if (quantity >= 50) bulkDiscountFactor = 0.95;
+
+      const netSingle = (rawPrintCost * bulkDiscountFactor) + baseSetup + extraServices;
+      let netTotal = netSingle * quantity;
+
+      if (product.minNetPrice && netTotal < product.minNetPrice) {
+        netTotal = product.minNetPrice;
+      }
+
+      const vatTotal = netTotal * 0.19;
+      const grossTotal = netTotal + vatTotal;
+
+      setPricing({
+        net: parseFloat(netTotal.toFixed(2)),
+        vat: parseFloat(vatTotal.toFixed(2)),
+        gross: parseFloat(grossTotal.toFixed(2)),
+      });
     }
-
-    const vatTotal = netTotal * 0.19; // 19% MwSt
-    const grossTotal = netTotal + vatTotal;
-
-    setPricing({
-      net: parseFloat(netTotal.toFixed(2)),
-      vat: parseFloat(vatTotal.toFixed(2)),
-      gross: parseFloat(grossTotal.toFixed(2)),
-    });
   }, [width, height, quantity, selectedMaterial, qualityCheck, postInvoice, delivery, hasGrommets, product]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -449,12 +501,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
   // Estimated pricing table for mockup visualization
   const getTierPrice = (tierQty: number) => {
-    let rawPrintCost = 0;
     const materialFactor = product.materials.find((m: any) => m.name === selectedMaterial)?.extraFactor || 1.0;
-    
+    const activePreset = product.presets?.find((p: any) => p.w === width && p.h === height) || product.presets?.[0];
+
+    // If product has fixed price tiers per preset (e.g. Aufkleber-Auflagen)
+    if (product.isPresetOnly && activePreset?.tierPrices && activePreset.tierPrices[tierQty] !== undefined) {
+      const totalGross = activePreset.tierPrices[tierQty] * materialFactor;
+      const unitGross = totalGross / tierQty;
+      return {
+        unit: unitGross.toFixed(2),
+        total: totalGross.toFixed(2),
+      };
+    }
+
+    let rawPrintCost = 0;
     if (product.isPresetOnly && product.presets) {
-      const activePreset = product.presets.find((p: any) => p.w === width && p.h === height) || product.presets[0];
-      rawPrintCost = activePreset.price * materialFactor;
+      rawPrintCost = (activePreset?.price || 0) * materialFactor;
     } else {
       const area = width * height;
       rawPrintCost = area * product.baseCm2Price * materialFactor;
