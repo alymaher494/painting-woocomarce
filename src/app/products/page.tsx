@@ -11,7 +11,7 @@ interface Product {
   id: string;
   slug: string;
   name: string;
-  category: "fine-art" | "platten" | "werbetechnik";
+  category: string;
   categoryName: string;
   priceFrom: number;
   description: string;
@@ -99,18 +99,27 @@ export default function ProductsPage() {
       const wooData = await getWooProducts();
       if (wooData && wooData.length > 0) {
         const mapped: Product[] = wooData.map((node: any) => {
-          const rawPrice = node.price || "29.90";
-          const cleanPrice = parseFloat(rawPrice.replace(/[^0-9.]/g, "") || "29.90");
+          const rawPrice = node.price || "15.00";
+          const cleanPrice = parseFloat(rawPrice.replace(/[^0-9.]/g, "") || "15.00");
+          const catNode = node.productCategories?.nodes?.[0];
+          const catSlug = catNode?.slug || "druckprodukte";
+          const catName = catNode?.name || "Druckprodukt";
+
+          // Find if there is rich predefined description or features
+          const matchedDefault = DEFAULT_PRODUCTS.find(
+            (p) => p.slug === node.slug || node.slug.includes(p.slug) || p.slug.includes(node.slug)
+          );
+
           return {
             id: node.id || String(node.databaseId),
             slug: node.slug,
             name: node.name,
-            category: "platten", // Map standard category
-            categoryName: "Druckprodukt",
+            category: catSlug,
+            categoryName: catName,
             priceFrom: cleanPrice,
-            description: "Premium Druckprodukt, synchronisiert aus WooCommerce.",
-            image: node.image?.sourceUrl || "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80",
-            features: ["CMYK-Farbraum", "Proficheck inklusive", "Expressversand bereit"],
+            description: matchedDefault?.description || "Hochwertiges Druckprodukt mit präziser Konfiguration & Qualitätsprüfung.",
+            image: node.image?.sourceUrl || matchedDefault?.image || "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80",
+            features: matchedDefault?.features || ["CMYK-Farbraum", "Proficheck inklusive", "Expressversand bereit"],
           };
         });
         setProducts(mapped);
@@ -154,9 +163,13 @@ export default function ProductsPage() {
         <div className="flex flex-wrap gap-2 w-full md:w-auto">
           {[
             { id: "all", label: "Alle Produkte" },
-            { id: "fine-art", label: "Fine-Art & Foto" },
-            { id: "platten", label: "Platten & Schilder" },
-            { id: "werbetechnik", label: "Werbetechnik" },
+            ...Array.from(
+              new Map(
+                products
+                  .filter((p) => p.category && p.category !== "all")
+                  .map((p) => [p.category, { id: p.category, label: p.categoryName }])
+              ).values()
+            ),
           ].map((tab) => (
             <button
               key={tab.id}

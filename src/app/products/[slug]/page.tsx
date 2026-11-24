@@ -212,6 +212,41 @@ const PRODUCT_DATA: Record<string, ProductInfo> = {
   },
 };
 
+// Aliases for live WooCommerce Slugs
+PRODUCT_DATA["outdoor-aufkleber-freie-grose"] = PRODUCT_DATA["aufkleber"];
+PRODUCT_DATA["fertige-aufkleber-pizza-design"] = PRODUCT_DATA["fertige-aufkleber"];
+PRODUCT_DATA["premium-b2b-werbeposter"] = PRODUCT_DATA["poster"];
+PRODUCT_DATA["aufkleber-mit-festen-auflagen"] = PRODUCT_DATA["aufkleber-auflagen"];
+PRODUCT_DATA["acrylglas-fine-art"] = PRODUCT_DATA["acrylglas"];
+PRODUCT_DATA["alu-dibond-butler-finish"] = PRODUCT_DATA["alu-dibond"];
+
+const GENERIC_DEFAULT_PRODUCT: ProductInfo = {
+  name: "Druckprodukt",
+  category: "Druckprodukte",
+  image: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=600&auto=format&fit=crop&q=80",
+  thumbnails: [
+    "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=150&auto=format&fit=crop&q=80"
+  ],
+  baseCm2Price: 0.005,
+  baseSetupFee: 5.0,
+  minWidth: 10,
+  minHeight: 10,
+  maxWidth: 200,
+  maxHeight: 300,
+  minNetPrice: 15.0,
+  minQuantity: 1,
+  materials: [
+    { name: "Standard Premium Qualität", desc: "Hochauflösender CMYK Digitaldruck", extraFactor: 1.0 },
+    { name: "Premium Veredelt & Schutzlaminat", desc: "Zusätzlicher UV- und Kratzschutz", extraFactor: 1.25 }
+  ],
+  specifications: [
+    "Individuelle Zentimeter-Konfiguration",
+    "Brillante Farbwiedergabe & UV-Schutz",
+    "Inklusive automatischer Datenprüfung",
+    "Express-Versand auf Anfrage möglich"
+  ]
+};
+
 interface Params {
   slug: string;
 }
@@ -225,7 +260,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   const [dynamicProduct, setDynamicProduct] = useState<Partial<ProductInfo> | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fallbackProduct = PRODUCT_DATA[slug] || PRODUCT_DATA["fertige-aufkleber"];
+  const matchedKey = PRODUCT_DATA[slug]
+    ? slug
+    : Object.keys(PRODUCT_DATA).find((k) => slug.includes(k) || k.includes(slug));
+  const fallbackProduct = matchedKey ? PRODUCT_DATA[matchedKey] : GENERIC_DEFAULT_PRODUCT;
   const product: ProductInfo = dynamicProduct ? { ...fallbackProduct, ...dynamicProduct } as ProductInfo : fallbackProduct;
 
   // Configurator States

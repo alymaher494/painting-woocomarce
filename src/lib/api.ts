@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL || "https://gray-rhinoceros-665056.hostingersite.com/graphql";
+const API_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL || "https://delighted-mediumspringgreen-bat-67.hostingersite.com/graphql";
 
 async function fetchAPI(query: string, { variables }: { variables?: any } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -47,7 +47,7 @@ export async function getHomepageSettings() {
 export async function getWooProducts() {
   const data = await fetchAPI(`
     query GetWooProducts {
-      products(first: 20) {
+      products(first: 50) {
         nodes {
           id
           databaseId
@@ -55,6 +55,12 @@ export async function getWooProducts() {
           slug
           image {
             sourceUrl
+          }
+          productCategories {
+            nodes {
+              name
+              slug
+            }
           }
           ... on ProductWithPricing {
             price
@@ -70,7 +76,7 @@ export async function getWooProducts() {
 export async function getWooCategories() {
   const data = await fetchAPI(`
     query GetWooCategories {
-      productCategories(first: 20) {
+      productCategories(first: 50) {
         nodes {
           id
           name
@@ -80,7 +86,7 @@ export async function getWooCategories() {
       }
     }
   `);
-  return data?.productCategories?.nodes || null;
+  return data?.productCategories?.nodes?.filter((c: any) => c.slug !== "uncategorized") || null;
 }
 
 // 4. Fetch single WooCommerce Category by slug
