@@ -28,6 +28,7 @@ interface ProductInfo {
   allowedQuantities?: number[];
   hideStaffelpreise?: boolean; // Type 1 and Type 2 choice
   minQuantity?: number;
+  maxQuantity?: number;
   specifications?: string[];
 }
 
@@ -43,6 +44,9 @@ const PRODUCT_DATA: Record<string, ProductInfo> = {
     baseSetupFee: 0,
     isPresetOnly: true,
     isFixedDesign: true, // No file upload required
+    minQuantity: 1,
+    maxQuantity: 10,
+    hideStaffelpreise: true,
     specifications: [
       "Fertig gedruckte Aufkleber auf Premium-Haftpapier",
       "Wetterfest & UV-geschützt (bei Outdoor-Vinyl)",
@@ -269,7 +273,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   // Configurator States
   const [width, setWidth] = useState<number>(product.presets ? product.presets[0].w : (product.minWidth || 10));
   const [height, setHeight] = useState<number>(product.presets ? product.presets[0].h : (product.minHeight || 10));
-  const [quantity, setQuantity] = useState<number>(100);
+  const [quantity, setQuantity] = useState<number>(product.minQuantity || 1);
   const [selectedMaterial, setSelectedMaterial] = useState<string>(product.materials[0].name);
   const [qualityCheck, setQualityCheck] = useState<boolean>(true);
   const [postInvoice, setPostInvoice] = useState<boolean>(false);
@@ -344,6 +348,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             isRestrictedQuantities: metaMap.isRestrictedQuantities === '1' || metaMap.isRestrictedQuantities === true || metaMap.isRestrictedQuantities === 'true' ? true : metaMap.isRestrictedQuantities === '0' || metaMap.isRestrictedQuantities === false || metaMap.isRestrictedQuantities === 'false' ? false : undefined,
             hideStaffelpreise: metaMap.hideStaffelpreise === '1' || metaMap.hideStaffelpreise === true || metaMap.hideStaffelpreise === 'true' ? true : metaMap.hideStaffelpreise === '0' || metaMap.hideStaffelpreise === false || metaMap.hideStaffelpreise === 'false' ? false : undefined,
             minQuantity: metaMap.minQuantity ? parseInt(metaMap.minQuantity) : undefined,
+            maxQuantity: metaMap.maxQuantity ? parseInt(metaMap.maxQuantity) : undefined,
             allowedQuantities: metaMap.allowedQuantities ? String(metaMap.allowedQuantities).split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n)) : undefined,
             presets: parsedPresets,
             materials: parsedMaterials,
@@ -386,10 +391,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       if (product.isRestrictedQuantities && product.allowedQuantities && product.allowedQuantities.length > 0) {
         setQuantity(product.allowedQuantities[0]);
-      } else if (product.hideStaffelpreise) {
-        setQuantity(product.minQuantity || 1);
       } else {
-        setQuantity(100);
+        setQuantity(product.minQuantity || 1);
       }
     }
   }, [slug, dynamicProduct]);
@@ -436,10 +439,17 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       // Bulk discount tiers based on quantity
       let bulkDiscountFactor = 1.0;
-      if (quantity >= 500) bulkDiscountFactor = 0.45;
-      else if (quantity >= 250) bulkDiscountFactor = 0.62;
-      else if (quantity >= 100) bulkDiscountFactor = 0.85;
-      else if (quantity >= 50) bulkDiscountFactor = 0.95;
+      if (product.isFixedDesign || (product.maxQuantity && product.maxQuantity <= 20)) {
+        // 10% discount for each unit increase above 1 (e.g. 1 unit = 0% off, 2 units = 10% off, 3 units = 20% off... up to 50% max)
+        const discountStep = 0.10;
+        const totalDiscount = Math.min(0.50, (quantity - 1) * discountStep);
+        bulkDiscountFactor = 1.0 - totalDiscount;
+      } else {
+        if (quantity >= 500) bulkDiscountFactor = 0.45;
+        else if (quantity >= 250) bulkDiscountFactor = 0.62;
+        else if (quantity >= 100) bulkDiscountFactor = 0.85;
+        else if (quantity >= 50) bulkDiscountFactor = 0.95;
+      }
 
       const netSingle = (rawPrintCost * bulkDiscountFactor) + baseSetup + extraServices;
       let netTotal = netSingle * quantity;
@@ -780,11 +790,19 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                     <input
                       type="number"
                       min={product.minQuantity || 1}
+                      max={product.maxQuantity || undefined}
                       value={quantity}
-                      onChange={(e) => setQuantity(Math.max(product.minQuantity || 1, parseInt(e.target.value) || 1))}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value) || (product.minQuantity || 1);
+                        const min = product.minQuantity || 1;
+                        const max = product.maxQuantity || 999999;
+                        setQuantity(Math.min(max, Math.max(min, val)));
+                      }}
                       className="precision-input w-24 text-center py-1.5"
                     />
-                    <span className="text-[10px] text-slate-400 font-semibold">Stück (Min. {product.minQuantity || 1})</span>
+                    <span className="text-[10px] text-slate-400 font-semibold">
+                      Stück (Min. {product.minQuantity || 1}{product.maxQuantity ? `, Max. ${product.maxQuantity}` : ""})
+                    </span>
                   </div>
                 ) : (
                   /* Standard Bulk Tiers table (Type 3 and Type 4) */
@@ -1007,11 +1025,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   <span className="text-xs text-slate-500 font-bold whitespace-nowrap">Menge:</span>
                   <input
                     type="number"
-                    min={1}
+                    min={product.minQuantity || 1}
+                    max={product.maxQuantity || undefined}
                     value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value) || (product.minQuantity || 1);
+                      const min = product.minQuantity || 1;
+                      const max = product.maxQuantity || 999999;
+                      setQuantity(Math.min(max, Math.max(min, val)));
+                    }}
                     className="w-12 text-center text-xs font-bold focus:outline-none"
                   />
+                  {product.maxQuantity && (
+                    <span className="text-[10px] text-slate-400 font-semibold whitespace-nowrap">
+                      (Max. {product.maxQuantity})
+                    </span>
+                  )}
                 </div>
               )}
               <button
