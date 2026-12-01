@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useState, useEffect } from "react";
+import React, { use, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAlert } from "lucide-react";
@@ -216,13 +216,22 @@ const PRODUCT_DATA: Record<string, ProductInfo> = {
   },
 };
 
-// Aliases for live WooCommerce Slugs
-PRODUCT_DATA["outdoor-aufkleber-freie-grose"] = PRODUCT_DATA["aufkleber"];
-PRODUCT_DATA["fertige-aufkleber-pizza-design"] = PRODUCT_DATA["fertige-aufkleber"];
-PRODUCT_DATA["premium-b2b-werbeposter"] = PRODUCT_DATA["poster"];
-PRODUCT_DATA["aufkleber-mit-festen-auflagen"] = PRODUCT_DATA["aufkleber-auflagen"];
-PRODUCT_DATA["acrylglas-fine-art"] = PRODUCT_DATA["acrylglas"];
-PRODUCT_DATA["alu-dibond-butler-finish"] = PRODUCT_DATA["alu-dibond"];
+// Links between the legacy/hardcoded keys and the live WooCommerce slugs.
+// This is used in both directions: the live slug reuses the hardcoded fallback,
+// and a legacy slug (e.g. /products/fertige-aufkleber) still loads the live
+// product + ACF settings instead of silently falling back to PRODUCT_DATA.
+const LIVE_SLUG_BY_FALLBACK_KEY: Record<string, string> = {
+  "fertige-aufkleber": "fertige-aufkleber-pizza-design",
+  "aufkleber": "outdoor-aufkleber-freie-grose",
+  "poster": "premium-b2b-werbeposter",
+  "aufkleber-auflagen": "aufkleber-mit-festen-auflagen",
+  "acrylglas": "acrylglas-fine-art",
+  "alu-dibond": "alu-dibond-butler-finish",
+};
+
+Object.entries(LIVE_SLUG_BY_FALLBACK_KEY).forEach(([fallbackKey, liveSlug]) => {
+  PRODUCT_DATA[liveSlug] = PRODUCT_DATA[fallbackKey];
+});
 
 const GENERIC_DEFAULT_PRODUCT: ProductInfo = {
   name: "Druckprodukt",
@@ -268,7 +277,19 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     ? slug
     : Object.keys(PRODUCT_DATA).find((k) => slug.includes(k) || k.includes(slug));
   const fallbackProduct = matchedKey ? PRODUCT_DATA[matchedKey] : GENERIC_DEFAULT_PRODUCT;
-  const product: ProductInfo = dynamicProduct ? { ...fallbackProduct, ...dynamicProduct } as ProductInfo : fallbackProduct;
+  // Resolve legacy/hardcoded slugs to the real WooCommerce slug so live ACF
+  // settings are used even when the URL uses a short alias.
+  const liveSlug =
+    LIVE_SLUG_BY_FALLBACK_KEY[slug] ??
+    (matchedKey ? LIVE_SLUG_BY_FALLBACK_KEY[matchedKey] : undefined) ??
+    slug;
+  // Memoize the merge. Without this a new object is created on every render,
+  // which makes the pricing useEffect below re-run forever (React bails with
+  // "Maximum update depth exceeded").
+  const product: ProductInfo = useMemo(
+    () => (dynamicProduct ? ({ ...fallbackProduct, ...dynamicProduct } as ProductInfo) : fallbackProduct),
+    [fallbackProduct, dynamicProduct]
+  );
 
   // Configurator States
   const [width, setWidth] = useState<number>(product.presets ? product.presets[0].w : (product.minWidth || 10));
@@ -297,72 +318,152 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     async function loadProduct() {
       setIsLoading(true);
       try {
-        const wpProduct = await getWooProductBySlug(slug);
-        if (wpProduct) {
-          const metaMap: Record<string, any> = {};
-          wpProduct.metaData?.forEach((meta: any) => {
-            metaMap[meta.key] = meta.value;
-          });
+        const wpProduct = await getWooProductBySlug(liveSlug);
 
-          let parsedPresets: any[] | undefined = undefined;
-          if (metaMap.presets) {
-            try {
-              parsedPresets = typeof metaMap.presets === 'string' ? JSON.parse(metaMap.presets) : metaMap.presets;
-            } catch (e) {
-              console.warn("Failed to parse presets metadata:", e);
-            }
+        if (!wpProduct) {
+          if (process.env.NODE_ENV !== "production") {
+            console.warn(
+              `[product-configurator] No live WooCommerce product found for "${liveSlug}". ` +
+                `Falling back to hardcoded PRODUCT_DATA${matchedKey ? ` entry "${matchedKey}"` : " (GENERIC_DEFAULT_PRODUCT)"}. ` +
+                "ACF changes in WordPress will NOT be reflected on this page."
+            );
           }
-
-          let parsedMaterials: any[] | undefined = undefined;
-          if (metaMap.materials) {
-            try {
-              parsedMaterials = typeof metaMap.materials === 'string' ? JSON.parse(metaMap.materials) : metaMap.materials;
-            } catch (e) {
-              console.warn("Failed to parse materials metadata:", e);
-            }
-          }
-
-          let parsedSpecs: string[] | undefined = undefined;
-          if (metaMap.specifications) {
-            if (typeof metaMap.specifications === 'string') {
-              parsedSpecs = metaMap.specifications.split('\n').map((s: string) => s.trim()).filter(Boolean);
-            } else if (Array.isArray(metaMap.specifications)) {
-              parsedSpecs = metaMap.specifications;
-            }
-          }
-
-          const mappedProduct: Partial<ProductInfo> = {
-            name: wpProduct.name || undefined,
-            category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
-            image: wpProduct.image?.sourceUrl || undefined,
-            baseCm2Price: metaMap.baseCm2Price ? parseFloat(metaMap.baseCm2Price) : undefined,
-            baseSetupFee: metaMap.baseSetupFee ? parseFloat(metaMap.baseSetupFee) : undefined,
-            isPresetOnly: metaMap.isPresetOnly === '1' || metaMap.isPresetOnly === true || metaMap.isPresetOnly === 'true' ? true : metaMap.isPresetOnly === '0' || metaMap.isPresetOnly === false || metaMap.isPresetOnly === 'false' ? false : undefined,
-            isFixedDesign: metaMap.isFixedDesign === '1' || metaMap.isFixedDesign === true || metaMap.isFixedDesign === 'true' ? true : metaMap.isFixedDesign === '0' || metaMap.isFixedDesign === false || metaMap.isFixedDesign === 'false' ? false : undefined,
-            minWidth: metaMap.minWidth ? parseInt(metaMap.minWidth) : undefined,
-            minHeight: metaMap.minHeight ? parseInt(metaMap.minHeight) : undefined,
-            maxWidth: metaMap.maxWidth ? parseInt(metaMap.maxWidth) : undefined,
-            maxHeight: metaMap.maxHeight ? parseInt(metaMap.maxHeight) : undefined,
-            minNetPrice: metaMap.minNetPrice ? parseFloat(metaMap.minNetPrice) : undefined,
-            hasGrommetsOption: metaMap.hasGrommetsOption === '1' || metaMap.hasGrommetsOption === true || metaMap.hasGrommetsOption === 'true' ? true : metaMap.hasGrommetsOption === '0' || metaMap.hasGrommetsOption === false || metaMap.hasGrommetsOption === 'false' ? false : undefined,
-            isRestrictedQuantities: metaMap.isRestrictedQuantities === '1' || metaMap.isRestrictedQuantities === true || metaMap.isRestrictedQuantities === 'true' ? true : metaMap.isRestrictedQuantities === '0' || metaMap.isRestrictedQuantities === false || metaMap.isRestrictedQuantities === 'false' ? false : undefined,
-            hideStaffelpreise: metaMap.hideStaffelpreise === '1' || metaMap.hideStaffelpreise === true || metaMap.hideStaffelpreise === 'true' ? true : metaMap.hideStaffelpreise === '0' || metaMap.hideStaffelpreise === false || metaMap.hideStaffelpreise === 'false' ? false : undefined,
-            minQuantity: metaMap.minQuantity ? parseInt(metaMap.minQuantity) : undefined,
-            maxQuantity: metaMap.maxQuantity ? parseInt(metaMap.maxQuantity) : undefined,
-            allowedQuantities: metaMap.allowedQuantities ? String(metaMap.allowedQuantities).split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n)) : undefined,
-            presets: parsedPresets,
-            materials: parsedMaterials,
-            specifications: parsedSpecs
-          };
-
-          Object.keys(mappedProduct).forEach(key => {
-            if ((mappedProduct as any)[key] === undefined) {
-              delete (mappedProduct as any)[key];
-            }
-          });
-
-          setDynamicProduct(mappedProduct);
+          return;
         }
+
+        const metaMap: Record<string, unknown> = {};
+        wpProduct.metaData?.forEach((meta: { key: string; value: unknown }) => {
+          metaMap[meta.key] = meta.value;
+        });
+
+        // WPGraphQL for ACF exposes the "Product Calculator Settings" group as a
+        // typed nested object. It is authoritative because it distinguishes
+        // false from unset, unlike raw metaData where empty booleans are null.
+        const calculatorSettings = (
+          wpProduct as { productCalculatorSettings?: Record<string, unknown> }
+        ).productCalculatorSettings;
+        const acf: Record<string, unknown> = calculatorSettings ?? {};
+
+        if (process.env.NODE_ENV !== "production" && !calculatorSettings) {
+          console.warn(
+            `[product-configurator] "productCalculatorSettings" missing for "${liveSlug}"; ` +
+              "using raw metaData. Check the WPGraphQL for ACF field group."
+          );
+        }
+
+        const asNumber = (value: unknown): number | undefined => {
+          if (value === null || value === undefined || value === "") return undefined;
+          const parsed = Number(value);
+          return Number.isFinite(parsed) ? parsed : undefined;
+        };
+
+        const asBoolean = (value: unknown): boolean | undefined => {
+          if (value === true || value === 1 || value === "1" || value === "true") return true;
+          if (value === false || value === 0 || value === "0" || value === "false") return false;
+          return undefined;
+        };
+
+        // Prefer a value explicitly stored in post meta; otherwise use the
+        // typed ACF value. For booleans this keeps a hardcoded default when the
+        // field was never saved in WordPress (ACF reports it as false either way).
+        const pickNumber = (key: string): number | undefined =>
+          asNumber(acf[key]) ?? asNumber(metaMap[key]);
+
+        const pickBoolean = (key: string): boolean | undefined => {
+          // The ACF field group is authoritative when present: typed booleans
+          // distinguish an explicit false from an unset value. Raw metaData is
+          // only a fallback for installations without the ACF group.
+          if (calculatorSettings) {
+            const fromAcf = asBoolean(acf[key]);
+            if (fromAcf !== undefined) return fromAcf;
+          }
+          return asBoolean(metaMap[key]);
+        };
+
+        const pickRaw = (key: string): unknown => {
+          const value = acf[key];
+          if (value !== null && value !== undefined && value !== "") return value;
+          const metaValue = metaMap[key];
+          if (metaValue !== null && metaValue !== undefined && metaValue !== "") return metaValue;
+          return undefined;
+        };
+
+        const parseJsonArray = (value: unknown, label: string): unknown[] | undefined => {
+          if (value === null || value === undefined || value === "") return undefined;
+          if (Array.isArray(value)) return value;
+          if (typeof value === "string") {
+            try {
+              const parsed = JSON.parse(value);
+              return Array.isArray(parsed) ? parsed : undefined;
+            } catch (e) {
+              console.warn(`Failed to parse ${label}:`, e);
+            }
+          }
+          return undefined;
+        };
+
+        const parseSpecifications = (value: unknown): string[] | undefined => {
+          if (value === null || value === undefined || value === "") return undefined;
+          if (Array.isArray(value)) {
+            return value.map((s) => String(s).trim()).filter(Boolean);
+          }
+          if (typeof value === "string") {
+            const trimmed = value.trim();
+            if (trimmed.startsWith("[")) {
+              try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed)) {
+                  return parsed.map((s) => String(s).trim()).filter(Boolean);
+                }
+              } catch {
+                // Not JSON, fall through to newline splitting.
+              }
+            }
+            return value.split("\n").map((s) => s.trim()).filter(Boolean);
+          }
+          return undefined;
+        };
+
+        const parseAllowedQuantities = (value: unknown): number[] | undefined => {
+          if (value === null || value === undefined || value === "") return undefined;
+          const list = Array.isArray(value) ? value : String(value).split(",");
+          const parsed = list
+            .map((entry) => parseInt(String(entry).trim(), 10))
+            .filter((entry) => !isNaN(entry));
+          return parsed.length > 0 ? parsed : undefined;
+        };
+
+        const mappedProduct: Partial<ProductInfo> = {
+          name: wpProduct.name || undefined,
+          category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
+          image: wpProduct.image?.sourceUrl || undefined,
+          baseCm2Price: pickNumber("baseCm2Price"),
+          baseSetupFee: pickNumber("baseSetupFee"),
+          isPresetOnly: pickBoolean("isPresetOnly"),
+          isFixedDesign: pickBoolean("isFixedDesign"),
+          hideStaffelpreise: pickBoolean("hideStaffelpreise"),
+          minWidth: pickNumber("minWidth"),
+          minHeight: pickNumber("minHeight"),
+          maxWidth: pickNumber("maxWidth"),
+          maxHeight: pickNumber("maxHeight"),
+          minNetPrice: pickNumber("minNetPrice"),
+          minQuantity: pickNumber("minQuantity"),
+          maxQuantity: pickNumber("maxQuantity"),
+          hasGrommetsOption: pickBoolean("hasGrommetsOption"),
+          isRestrictedQuantities: pickBoolean("isRestrictedQuantities"),
+          allowedQuantities: parseAllowedQuantities(pickRaw("allowedQuantities")),
+          presets: parseJsonArray(pickRaw("presets"), "presets") as ProductInfo["presets"],
+          materials: parseJsonArray(pickRaw("materials"), "materials") as ProductInfo["materials"],
+          specifications: parseSpecifications(pickRaw("specifications")),
+        };
+
+        Object.keys(mappedProduct).forEach((key) => {
+          if ((mappedProduct as any)[key] === undefined) {
+            delete (mappedProduct as any)[key];
+          }
+        });
+
+        setDynamicProduct(mappedProduct);
       } catch (err) {
         console.error("Error loading dynamic WordPress product details:", err);
       } finally {
@@ -370,7 +471,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       }
     }
     loadProduct();
-  }, [slug]);
+  }, [liveSlug, matchedKey]);
 
   // 2. Synchronize calculator input states when product configurations change
   useEffect(() => {
@@ -410,8 +511,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     else if (delivery === "48h") deliveryFee = 25.0;
     else if (delivery === "24h") deliveryFee = 45.0;
 
-    const checkFee = (!product.isFixedDesign && qualityCheck) ? 2.50 : 0;
-    const invoiceFee = (!product.isFixedDesign && postInvoice) ? 1.50 : 0;
+    const checkFee = qualityCheck ? 2.50 : 0;
+    const invoiceFee = postInvoice ? 1.50 : 0;
     const grommetsFee = (product.hasGrommetsOption && hasGrommets) ? 5.00 : 0;
     const extraServices = checkFee + invoiceFee + deliveryFee + grommetsFee;
 
@@ -740,11 +841,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             )}
           </div>
 
-          {!product.isFixedDesign && (
-            <>
-              {/* 2. Select Material */}
-              <div className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">2. Material & Ausführung</h3>
+          {/* 2. Select Material (only meaningful when there is a choice) */}
+          {(product.materials?.length || 0) > 1 && (
+            <div className="flex flex-col gap-4">
+              <h3 className="text-foreground font-bold text-sm">2. Material & Ausführung</h3>
                 <div className="flex flex-col gap-3">
                   {product.materials.map((m) => (
                     <label
@@ -775,12 +875,13 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                         </span>
                       )}
                     </label>
-                  ))}
-                </div>
+                ))}
               </div>
+            </div>
+          )}
 
-              {/* 3. Quantity & Pricing Table */}
-              <div className="flex flex-col gap-4">
+          {/* 3. Quantity & Pricing Table (always visible; mode driven by hideStaffelpreise) */}
+          <div className="flex flex-col gap-4">
                 <h3 className="text-foreground font-bold text-sm">3. Bestellmenge & Staffelpreise</h3>
                 
                 {product.hideStaffelpreise ? (
@@ -855,86 +956,94 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                         <span className="text-xs text-slate-500 font-bold">Individuelle Menge:</span>
                         <input
                           type="number"
-                          min={10}
+                          min={product.minQuantity || 1}
+                          max={product.maxQuantity || undefined}
                           value={quantity}
-                          onChange={(e) => setQuantity(Math.max(10, parseInt(e.target.value) || 10))}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value) || (product.minQuantity || 1);
+                            const min = product.minQuantity || 1;
+                            const max = product.maxQuantity || 999999;
+                            setQuantity(Math.min(max, Math.max(min, val)));
+                          }}
                           className="precision-input w-24 text-center py-1.5"
                         />
-                        <span className="text-[10px] text-slate-400 font-semibold">Stück (Min. 10)</span>
+                        <span className="text-[10px] text-slate-400 font-semibold">
+                          Stück (Min. {product.minQuantity || 1}{product.maxQuantity ? `, Max. ${product.maxQuantity}` : ""})
+                        </span>
                       </div>
                     )}
                   </>
                 )}
-              </div>
+          </div>
 
-              <hr className="border-[#e7e8e9]" />
+          <>
+            <hr className="border-[#e7e8e9]" />
 
-              {/* Extra Services & Delivery */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="flex flex-col gap-4">
-                  <h3 className="text-foreground font-bold text-sm">4. Zusatzleistungen</h3>
-                  <div className="flex flex-col gap-3">
+            {/* Extra Services & Delivery */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="flex flex-col gap-4">
+                <h3 className="text-foreground font-bold text-sm">4. Zusatzleistungen</h3>
+                <div className="flex flex-col gap-3">
+                  <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={qualityCheck}
+                      onChange={(e) => setQualityCheck(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
+                    />
+                    <span className="text-xs font-semibold">Profi-Druckdatenprüfung (+2,50 €)</span>
+                  </label>
+                  <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={postInvoice}
+                      onChange={(e) => setPostInvoice(e.target.checked)}
+                      className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
+                    />
+                    <span className="text-xs font-semibold">Rechnung per Post erhalten (+1,50 €)</span>
+                  </label>
+                  {product.hasGrommetsOption && (
                     <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
                       <input
                         type="checkbox"
-                        checked={qualityCheck}
-                        onChange={(e) => setQualityCheck(e.target.checked)}
+                        checked={hasGrommets}
+                        onChange={(e) => setHasGrommets(e.target.checked)}
                         className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
                       />
-                      <span className="text-xs font-semibold">Profi-Druckdatenprüfung (+2,50 €)</span>
+                      <span className="text-xs font-semibold">Umlaufende Metallösen zur Befestigung (+5,00 €)</span>
                     </label>
-                    <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={postInvoice}
-                        onChange={(e) => setPostInvoice(e.target.checked)}
-                        className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
-                      />
-                      <span className="text-xs font-semibold">Rechnung per Post erhalten (+1,50 €)</span>
-                    </label>
-                    {product.hasGrommetsOption && (
-                      <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={hasGrommets}
-                          onChange={(e) => setHasGrommets(e.target.checked)}
-                          className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
-                        />
-                        <span className="text-xs font-semibold">Umlaufende Metallösen zur Befestigung (+5,00 €)</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-4">
-                  <h3 className="text-foreground font-bold text-sm">5. Versandoptionen</h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: "standard", label: "Standard", desc: "4-5 Tage", price: "0,00 €" },
-                      { id: "priority", label: "Express", desc: "2-3 Tage", price: "+15,00 €" },
-                    ].map((tier) => (
-                      <button
-                        key={tier.id}
-                        type="button"
-                        onClick={() => setDelivery(tier.id as any)}
-                        className={`p-3 rounded-xl border text-left flex flex-col justify-between min-h-[75px] cursor-pointer transition-all ${
-                          delivery === tier.id
-                            ? "bg-primary/5 border-primary"
-                            : "border-[#e7e8e9] hover:border-primary"
-                        }`}
-                      >
-                         <span className="text-[10px] font-bold text-foreground block">{tier.label}</span>
-                         <div>
-                           <span className="text-[10px] text-slate-400 block font-semibold">{tier.desc}</span>
-                           <span className="text-[10px] font-bold text-primary">{tier.price}</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                  )}
                 </div>
               </div>
-            </>
-          )}
+
+              <div className="flex flex-col gap-4">
+                <h3 className="text-foreground font-bold text-sm">5. Versandoptionen</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "standard", label: "Standard", desc: "4-5 Tage", price: "0,00 €" },
+                    { id: "priority", label: "Express", desc: "2-3 Tage", price: "+15,00 €" },
+                  ].map((tier) => (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => setDelivery(tier.id as any)}
+                      className={`p-3 rounded-xl border text-left flex flex-col justify-between min-h-[75px] cursor-pointer transition-all ${
+                        delivery === tier.id
+                          ? "bg-primary/5 border-primary"
+                          : "border-[#e7e8e9] hover:border-primary"
+                      }`}
+                    >
+                       <span className="text-[10px] font-bold text-foreground block">{tier.label}</span>
+                       <div>
+                         <span className="text-[10px] text-slate-400 block font-semibold">{tier.desc}</span>
+                         <span className="text-[10px] font-bold text-primary">{tier.price}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
 
           {!product.isFixedDesign && (
             <>

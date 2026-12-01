@@ -133,31 +133,87 @@ export async function getWooProductsByCategory(categorySlug: string) {
   return data?.products?.nodes || null;
 }
 
-// 6. Fetch single WooCommerce Product by slug with metadata
-export async function getWooProductBySlug(slug: string) {
-  const data = await fetchAPI(`
+// Shared product fields for the single-product query.
+const PRODUCT_FIELDS = `
+  id
+  databaseId
+  name
+  slug
+  description
+  image {
+    sourceUrl
+  }
+  productCategories {
+    nodes {
+      name
+      slug
+    }
+  }
+  metaData {
+    key
+    value
+  }
+`;
+
+// ACF fields exposed by the "WPGraphQL for ACF" plugin for the
+// "Product Calculator Settings" field group (group_product_calculator_settings).
+// These are typed (numbers/booleans) and are the authoritative source for
+// calculator settings. `metaData` is kept as a fallback because older
+// installations only expose the raw post meta.
+const PRODUCT_CALCULATOR_FIELDS = `
+  productCalculatorSettings {
+    baseCm2Price
+    baseSetupFee
+    isPresetOnly
+    isFixedDesign
+    hideStaffelpreise
+    minWidth
+    minHeight
+    maxWidth
+    maxHeight
+    minNetPrice
+    minQuantity
+    maxQuantity
+    hasGrommetsOption
+    isRestrictedQuantities
+    allowedQuantities
+    specifications
+    presets
+    materials
+  }
+`;
+
+function getProductBySlugQuery(includeAcf: boolean) {
+  return `
     query GetProductBySlug($slug: ID!) {
       product(id: $slug, idType: SLUG) {
-        id
-        databaseId
-        name
-        slug
-        description
-        image {
-          sourceUrl
-        }
-        productCategories {
-          nodes {
-            name
-            slug
-          }
-        }
-        metaData {
-          key
-          value
-        }
+        ${PRODUCT_FIELDS}
+        ${includeAcf ? PRODUCT_CALCULATOR_FIELDS : ""}
       }
     }
-  `, { variables: { slug } });
-  return data?.product || null;
+  `;
+}
+
+// 6. Fetch single WooCommerce Product by slug with metadata and ACF settings
+export async function getWooProductBySlug(slug: string) {
+  const data = await fetchAPI(getProductBySlugQuery(true), { variables: { slug } });
+  if (data?.product) {
+    return data.product;
+  }
+
+  // Retry without the ACF field group. If the "WPGraphQL for ACF" field group
+  // is not registered yet, the whole query would fail and every product page
+  // would silently fall back to hardcoded data.
+  const legacyData = await fetchAPI(getProductBySlugQuery(false), { variables: { slug } });
+  if (legacyData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] "productCalculatorSettings" is not exposed for "${slug}". ` +
+          "Falling back to raw metaData. Check the WPGraphQL for ACF field group configuration."
+      );
+    }
+    return legacyData.product;
+  }
+
+  return null;
 }
