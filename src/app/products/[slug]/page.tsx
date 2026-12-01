@@ -37,6 +37,22 @@ interface ProductInfo {
   sectionVisibility?: Partial<Record<SectionKey, SectionVisibility>>;
 }
 
+// Keeps the German UI text untouched while showing Arabic and English on
+// separate lines. dir="rtl" is scoped to the Arabic span so it cannot pull
+// the English line into right-to-left flow.
+function LocalizedHint({ ar, en }: { ar: string; en: string }) {
+  return (
+    <span className="mt-1 block space-y-0.5">
+      <span lang="ar" dir="rtl" className="block text-[10px] font-medium leading-tight text-slate-400">
+        {ar}
+      </span>
+      <span lang="en" dir="ltr" className="block text-[10px] font-medium leading-tight text-slate-400">
+        {en}
+      </span>
+    </span>
+  );
+}
+
 const PRODUCT_DATA: Record<string, ProductInfo> = {
   "fertige-aufkleber": {
     name: "Fertige Aufkleber (Pizza Design)",
@@ -855,7 +871,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           {/* 1. Choose Size Preset / Custom */}
           {sections.isVisible("dimensions") && (
           <div className="flex flex-col gap-4">
-            <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("dimensions")}. Maße wählen</h3>
+            <div>
+              <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("dimensions")}. Maße wählen</h3>
+              <LocalizedHint ar={`${sections.numbers.get("dimensions")}. اختيار المقاسات`} en={`${sections.numbers.get("dimensions")}. Choose size`} />
+            </div>
             {product.presets && (
               <div className="grid grid-cols-3 gap-4">
                 {product.presets.map((preset, i) => (
@@ -884,7 +903,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
               <div className="grid grid-cols-2 gap-4 mt-2 p-4 bg-[#f8f9fa] rounded-xl border border-[#e7e8e9]">
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between items-baseline">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Custom Breite (cm)</label>
+                    <div className="flex flex-col">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Custom Breite (cm)</label>
+                      <LocalizedHint ar="العرض المخصص (سم)" en="Custom width (cm)" />
+                    </div>
                     <span className="text-[9px] text-slate-400 font-semibold">
                       ({product.minWidth || 2} - {product.maxWidth || 300} cm)
                     </span>
@@ -900,7 +922,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between items-baseline">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Custom Höhe (cm)</label>
+                    <div className="flex flex-col">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Custom Höhe (cm)</label>
+                      <LocalizedHint ar="الارتفاع المخصص (سم)" en="Custom height (cm)" />
+                    </div>
                     <span className="text-[9px] text-slate-400 font-semibold">
                       ({product.minHeight || 2} - {product.maxHeight || 300} cm)
                     </span>
@@ -922,7 +947,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           {/* 2. Select Material (only meaningful when there is a choice) */}
           {sections.isVisible("materials") && (
             <div className="flex flex-col gap-4">
-              <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("materials")}. Material & Ausführung</h3>
+              <div>
+                <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("materials")}. Material & Ausführung</h3>
+                <LocalizedHint ar={`${sections.numbers.get("materials")}. المادة والتنفيذ`} en={`${sections.numbers.get("materials")}. Material & finish`} />
+              </div>
                 <div className="flex flex-col gap-3">
                   {product.materials.map((m) => (
                     <label
@@ -961,12 +989,18 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           {/* 3. Quantity & Pricing Table (mode driven by hideStaffelpreise) */}
           {sections.isVisible("quantity") && (
           <div className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("quantity")}. Bestellmenge & Staffelpreise</h3>
+                <div>
+                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("quantity")}. Bestellmenge & Staffelpreise</h3>
+                  <LocalizedHint ar={`${sections.numbers.get("quantity")}. كمية الطلب والأسعار الكمية`} en={`${sections.numbers.get("quantity")}. Order quantity & bulk pricing`} />
+                </div>
                 
                 {product.hideStaffelpreise ? (
                   /* Simple direct input for small individual quantities (Type 1 and Type 2) */
                   <div className="flex items-center gap-3 mt-1">
-                    <span className="text-xs text-slate-500 font-bold">Menge (Stück):</span>
+                    <div className="flex flex-col">
+                      <span className="text-xs text-slate-500 font-bold">Menge (Stück):</span>
+                      <LocalizedHint ar="الكمية (قطعة):" en="Quantity (pieces):" />
+                    </div>
                     <input
                       type="number"
                       min={product.minQuantity || 1}
@@ -991,9 +1025,18 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[#f8f9fa] border-b border-[#e7e8e9] font-bold text-slate-500">
-                            <th className="p-3">Stückzahl</th>
-                            <th className="p-3">Stückpreis (Brutto)</th>
-                            <th className="p-3 text-right">Gesamtpreis</th>
+                            <th className="p-3">
+                              <span>Stückzahl</span>
+                              <LocalizedHint ar="الكمية" en="Quantity" />
+                            </th>
+                            <th className="p-3">
+                              <span>Stückpreis (Brutto)</span>
+                              <LocalizedHint ar="سعر القطعة (شامل الضريبة)" en="Unit price (gross)" />
+                            </th>
+                            <th className="p-3 text-right">
+                              <span>Gesamtpreis</span>
+                              <LocalizedHint ar="الإجمالي" en="Total price" />
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#e7e8e9]">
@@ -1032,7 +1075,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                     {/* Custom Quantity Input (hidden for restricted quantities like Type 4) */}
                     {!product.isRestrictedQuantities && (
                       <div className="flex items-center gap-3 mt-2">
-                        <span className="text-xs text-slate-500 font-bold">Individuelle Menge:</span>
+                        <div className="flex flex-col">
+                          <span className="text-xs text-slate-500 font-bold">Individuelle Menge:</span>
+                          <LocalizedHint ar="كمية مخصصة:" en="Custom quantity:" />
+                        </div>
                         <input
                           type="number"
                           min={product.minQuantity || 1}
@@ -1068,7 +1114,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
               >
                 {sections.isVisible("services") && (
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("services")}. Zusatzleistungen</h3>
+                  <div>
+                    <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("services")}. Zusatzleistungen</h3>
+                    <LocalizedHint ar={`${sections.numbers.get("services")}. الخدمات الإضافية`} en={`${sections.numbers.get("services")}. Extra services`} />
+                  </div>
                 <div className="flex flex-col gap-3">
                   <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
                     <input
@@ -1077,7 +1126,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                       onChange={(e) => setQualityCheck(e.target.checked)}
                       className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
                     />
-                    <span className="text-xs font-semibold">Profi-Druckdatenprüfung (+2,50 €)</span>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-semibold">Profi-Druckdatenprüfung (+2,50 €)</span>
+                      <LocalizedHint ar="فحص احترافي لملفات الطباعة (+2,50 يورو)" en="Professional file check (+€2.50)" />
+                    </div>
                   </label>
                   <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
                     <input
@@ -1086,7 +1138,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                       onChange={(e) => setPostInvoice(e.target.checked)}
                       className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
                     />
-                    <span className="text-xs font-semibold">Rechnung per Post erhalten (+1,50 €)</span>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-semibold">Rechnung per Post erhalten (+1,50 €)</span>
+                      <LocalizedHint ar="استلام الفاتورة بالبريد (+1,50 يورو)" en="Invoice by post (+€1.50)" />
+                    </div>
                   </label>
                   {product.hasGrommetsOption && (
                     <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
@@ -1096,7 +1151,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                         onChange={(e) => setHasGrommets(e.target.checked)}
                         className="w-4 h-4 rounded border-[#e7e8e9] accent-primary"
                       />
-                      <span className="text-xs font-semibold">Umlaufende Metallösen zur Befestigung (+5,00 €)</span>
+                      <div className="flex flex-col">
+                        <span className="text-xs font-semibold">Umlaufende Metallösen zur Befestigung (+5,00 €)</span>
+                        <LocalizedHint ar="حلقات معدنية محيطة للتثبيت (+5,00 يورو)" en="Surrounding metal eyelets (+€5.00)" />
+                      </div>
                     </label>
                   )}
                 </div>
@@ -1105,7 +1163,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
                 {sections.isVisible("shipping") && (
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("shipping")}. Versandoptionen</h3>
+                  <div>
+                    <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("shipping")}. Versandoptionen</h3>
+                    <LocalizedHint ar={`${sections.numbers.get("shipping")}. خيارات الشحن`} en={`${sections.numbers.get("shipping")}. Shipping options`} />
+                  </div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: "standard", label: "Standard", desc: "4-5 Tage", price: "0,00 €" },
@@ -1141,7 +1202,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
               {/* File Upload */}
               <div id="uploader-section" className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("upload")}. Druckdatei hochladen</h3>
+                <div>
+                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("upload")}. Druckdatei hochladen</h3>
+                  <LocalizedHint ar={`${sections.numbers.get("upload")}. رفع ملف الطباعة`} en={`${sections.numbers.get("upload")}. Upload print file`} />
+                </div>
                 
                 {!file ? (
                   <div className="border-2 border-dashed border-[#e7e8e9] rounded-2xl p-8 text-center bg-[#f8f9fa] hover:border-primary hover:bg-[#f3f4f5] transition-colors relative">
@@ -1158,6 +1222,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                       </div>
                       <div>
                         <span className="text-xs font-bold text-foreground block">Datei auswählen oder reinziehen</span>
+                        <LocalizedHint ar="اختر ملفًا أو اسحبه هنا" en="Choose a file or drag it here" />
                         <span className="text-[10px] text-slate-400 mt-1 block">PDF, PNG, JPG (max. 100MB)</span>
                       </div>
                     </div>
@@ -1188,7 +1253,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                 {isUploading && (
                   <div className="flex flex-col gap-2">
                     <div className="flex justify-between text-[10px] text-slate-500 font-bold">
-                      <span>Druckdaten-Check läuft...</span>
+                      <div className="flex flex-col">
+                        <span>Druckdaten-Check läuft...</span>
+                        <LocalizedHint ar="جارٍ فحص ملفات الطباعة..." en="Checking print files..." />
+                      </div>
                       <span>{uploadProgress}%</span>
                     </div>
                     <div className="w-full bg-[#f3f4f5] h-2 rounded-full overflow-hidden">
@@ -1208,7 +1276,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           {/* Pricing Engine Summary Box */}
           <div className="p-6 rounded-2xl bg-[#f8f9fa] border border-[#e7e8e9] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="flex flex-col">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Estimated Subtotal:</span>
+              <div className="flex flex-col">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Estimated Subtotal:</span>
+                <LocalizedHint ar="المجموع التقديري:" en="Estimated subtotal:" />
+              </div>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-2xl md:text-3xl font-black text-foreground">{pricing.gross.toFixed(2)} €</span>
                 <span className="text-xs text-slate-400 font-semibold">Brutto (inkl. 19% MwSt.)</span>

@@ -28,9 +28,18 @@ Importing it replaces the need to add any field by hand.
 All six tabs use `placement: "left"`, so they render as a vertical sidebar
 instead of a horizontal row of tabs.
 
-Field labels are German + English, and the instructions are Arabic + English.
-Select choices are bilingual (`Automatisch / Automatic`, etc.), while the stored
-value stays `auto` / `show` / `hide`.
+Field labels and select choices are German only, so the dropdown stays clean.
+Each field's instructions are split into three separate lines:
+
+```text
+DE: ...
+AR: ...
+EN: ...
+```
+
+The stored values stay `auto` / `show` / `hide`. On the storefront the German
+UI text is unchanged; Arabic and English appear as two separate muted lines
+under each label, with `dir="rtl"` scoped to the Arabic line only.
 
 Do **not** import `acf-calculator-fields.json` - it is the old partial file and
 has been removed from the repository.
