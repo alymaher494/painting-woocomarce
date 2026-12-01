@@ -39,7 +39,7 @@ const DEFAULT_PRODUCTS: Product[] = [
     categoryName: "Aufkleber",
     priceFrom: 15.00,
     description: "Wetterfeste PVC-Aufkleber mit freier Formatwahl für den Außenbereich.",
-    image: "https://images.unsplash.com/photo-1561070791-26c113006238?w=500&auto=format&fit=crop&q=80",
+    image: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80",
     features: ["10x10 cm bis 150x400 cm", "Freie Formatkonfiguration", "Min. 15€ Netto-Bestellwert"],
   },
   {

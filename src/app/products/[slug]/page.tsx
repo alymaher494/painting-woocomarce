@@ -66,9 +66,9 @@ const PRODUCT_DATA: Record<string, ProductInfo> = {
   "aufkleber": {
     name: "Outdoor Aufkleber (Freie Größe)",
     category: "Aufkleber",
-    image: "https://images.unsplash.com/photo-1561070791-26c113006238?w=600&auto=format&fit=crop&q=80",
+    image: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=600&auto=format&fit=crop&q=80",
     thumbnails: [
-      "https://images.unsplash.com/photo-1561070791-26c113006238?w=150&auto=format&fit=crop&q=80"
+      "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=150&auto=format&fit=crop&q=80"
     ],
     baseCm2Price: 0.0035, // Matches 100x100cm (10,000cm2) * 0.0035 = 35.00 € Netto
     baseSetupFee: 0.00, // Removed setup fee to make 100x100 Netto exactly 35.00 €
@@ -410,8 +410,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     else if (delivery === "48h") deliveryFee = 25.0;
     else if (delivery === "24h") deliveryFee = 45.0;
 
-    const checkFee = qualityCheck ? 2.50 : 0;
-    const invoiceFee = postInvoice ? 1.50 : 0;
+    const checkFee = (!product.isFixedDesign && qualityCheck) ? 2.50 : 0;
+    const invoiceFee = (!product.isFixedDesign && postInvoice) ? 1.50 : 0;
     const grommetsFee = (product.hasGrommetsOption && hasGrommets) ? 5.00 : 0;
     const extraServices = checkFee + invoiceFee + deliveryFee + grommetsFee;
 
@@ -451,8 +451,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
         else if (quantity >= 50) bulkDiscountFactor = 0.95;
       }
 
-      const netSingle = (rawPrintCost * bulkDiscountFactor) + baseSetup + extraServices;
-      let netTotal = netSingle * quantity;
+      const netSingle = (rawPrintCost * bulkDiscountFactor) + baseSetup;
+      let netTotal = (netSingle * quantity) + extraServices;
 
       if (product.minNetPrice && netTotal < product.minNetPrice) {
         netTotal = product.minNetPrice;
