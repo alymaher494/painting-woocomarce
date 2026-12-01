@@ -1,0 +1,656 @@
+[
+  {
+    "key": "group_product_calculator_settings",
+    "title": "Product Calculator Settings",
+    "fields": [
+      {
+        "key": "field_pricing_tab",
+        "label": "Preise & Einrichtung",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_baseCm2Price",
+        "label": "Base Price per cm² (baseCm2Price)",
+        "name": "baseCm2Price",
+        "type": "number",
+        "instructions": "سعر الطباعة لكل سنتيمتر مربع. مثال: 0.0035",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "0.0035",
+        "prepend": "",
+        "append": "EUR",
+        "min": "",
+        "max": "",
+        "step": "0.0001",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_baseSetupFee",
+        "label": "Base Setup Fee (baseSetupFee)",
+        "name": "baseSetupFee",
+        "type": "number",
+        "instructions": "رسوم التجهيز الثابتة للمنتج. مثال: 4.50",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "4.50",
+        "prepend": "",
+        "append": "EUR",
+        "min": "",
+        "max": "",
+        "step": "0.01",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_minNetPrice",
+        "label": "Minimum Net Price (minNetPrice)",
+        "name": "minNetPrice",
+        "type": "number",
+        "instructions": "أقل سعر صافي مسموح للمنتج. مثال: 15.00",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "34",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "15.00",
+        "prepend": "",
+        "append": "EUR",
+        "min": "",
+        "max": "",
+        "step": "0.01",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_quantity_tab",
+        "label": "Mengen & Staffelpreise",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_minQuantity",
+        "label": "Minimum Order Quantity (minQuantity)",
+        "name": "minQuantity",
+        "type": "number",
+        "instructions": "أقل كمية يمكن للعميل طلبها. مثال: 1",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "1",
+        "prepend": "",
+        "append": "",
+        "min": "",
+        "max": "",
+        "step": "1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_maxQuantity",
+        "label": "Maximum Order Quantity (maxQuantity)",
+        "name": "maxQuantity",
+        "type": "number",
+        "instructions": "أقصى كمية يمكن للعميل طلبها. مثال: 20",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "20",
+        "prepend": "",
+        "append": "",
+        "min": "",
+        "max": "",
+        "step": "1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_hideStaffelpreise",
+        "label": "Hide Staffelpreise Bulk Table? (hideStaffelpreise)",
+        "name": "hideStaffelpreise",
+        "type": "true_false",
+        "instructions": "فعّله لإخفاء جدول الشرائح وإظهار خانة كمية بسيطة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "34",
+          "class": "",
+          "id": ""
+        },
+        "message": "Yes, hide bulk table",
+        "default_value": 0,
+        "ui": 1,
+        "ui_on_text": "",
+        "ui_off_text": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_isRestrictedQuantities",
+        "label": "Is Restricted Quantities? (isRestrictedQuantities)",
+        "name": "isRestrictedQuantities",
+        "type": "true_false",
+        "instructions": "فعّله لتقييد الكميات المسموحة بقائمة محددة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "50",
+          "class": "",
+          "id": ""
+        },
+        "message": "Yes, restrict quantities",
+        "default_value": 0,
+        "ui": 1,
+        "ui_on_text": "",
+        "ui_off_text": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_allowedQuantities",
+        "label": "Allowed Quantities List (allowedQuantities)",
+        "name": "allowedQuantities",
+        "type": "text",
+        "instructions": "قائمة الكميات المسموحة مفصولة بفاصلة. مثال: 10,50,100,200,500,1000",
+        "required": 0,
+        "conditional_logic": [
+          [
+            {
+              "field": "field_isRestrictedQuantities",
+              "operator": "==",
+              "value": "1"
+            }
+          ]
+        ],
+        "wrapper": {
+          "width": "50",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "10,50,100,200,500,1000",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_size_tab",
+        "label": "Größen & Presets",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_isPresetOnly",
+        "label": "Is Preset Sizes Only? (isPresetOnly)",
+        "name": "isPresetOnly",
+        "type": "true_false",
+        "instructions": "فعّله لإخفاء إدخال المقاس اليدوي وإجبار العميل على المقاسات الجاهزة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "message": "Yes, force presets only",
+        "default_value": 0,
+        "ui": 1,
+        "ui_on_text": "",
+        "ui_off_text": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_minWidth",
+        "label": "Minimum Width in cm (minWidth)",
+        "name": "minWidth",
+        "type": "number",
+        "instructions": "أقل عرض بالسنتيمتر (للمقاس الحر فقط).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "25",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "10",
+        "prepend": "",
+        "append": "cm",
+        "min": "",
+        "max": "",
+        "step": "0.1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_minHeight",
+        "label": "Minimum Height in cm (minHeight)",
+        "name": "minHeight",
+        "type": "number",
+        "instructions": "أقل ارتفاع بالسنتيمتر (للمقاس الحر فقط).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "25",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "10",
+        "prepend": "",
+        "append": "cm",
+        "min": "",
+        "max": "",
+        "step": "0.1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_maxWidth",
+        "label": "Maximum Width in cm (maxWidth)",
+        "name": "maxWidth",
+        "type": "number",
+        "instructions": "أقصى عرض بالسنتيمتر (للمقاس الحر فقط).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "25",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "150",
+        "prepend": "",
+        "append": "cm",
+        "min": "",
+        "max": "",
+        "step": "0.1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_maxHeight",
+        "label": "Maximum Height in cm (maxHeight)",
+        "name": "maxHeight",
+        "type": "number",
+        "instructions": "أقصى ارتفاع بالسنتيمتر (للمقاس الحر فقط).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "25",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "400",
+        "prepend": "",
+        "append": "cm",
+        "min": "",
+        "max": "",
+        "step": "0.1",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_presets",
+        "label": "Preset Sizes List (presets)",
+        "name": "presets",
+        "type": "textarea",
+        "instructions": "المقاسات الجاهزة بصيغة JSON. اتركه فاضي للمقاس الحر.\nFormat: [{\"label\":\"A7\",\"desc\":\"Kompakt\",\"w\":7.4,\"h\":10.5,\"price\":8.90}]",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "[{\"label\":\"Ø 10 cm\",\"desc\":\"Klein\",\"w\":10,\"h\":10,\"price\":5.00}]",
+        "maxlength": "",
+        "rows": 4,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_content_tab",
+        "label": "Material & Inhalte",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_materials",
+        "label": "Materials List (materials)",
+        "name": "materials",
+        "type": "textarea",
+        "instructions": "المواد بصيغة JSON. كل مادة لها معامل سعر extraFactor (1.0 = السعر الأساسي).\nFormat: [{\"name\":\"Vinyl Weißmatt\",\"desc\":\"Very durable\",\"extraFactor\":1.0}]",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "[{\"name\":\"Premium Haftpapier\",\"desc\":\"Eco-friendly\",\"extraFactor\":1.0}]",
+        "maxlength": "",
+        "rows": 4,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_specifications",
+        "label": "Product Specifications List (specifications)",
+        "name": "specifications",
+        "type": "textarea",
+        "instructions": "مواصفات المنتج — كل مواصفة في سطر منفصل.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "Brillante Farbwiedergabe & UV-Beständigkeit\nGebrauchsfertig geliefert",
+        "maxlength": "",
+        "rows": 4,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_type_tab",
+        "label": "Produkttyp",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_isFixedDesign",
+        "label": "Is Fixed Design Product? (isFixedDesign)",
+        "name": "isFixedDesign",
+        "type": "true_false",
+        "instructions": "فعّله للمنتجات الجاهزة التي لا تحتاج رفع ملف تصميم.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "50",
+          "class": "",
+          "id": ""
+        },
+        "message": "Yes, fixed design / no upload",
+        "default_value": 0,
+        "ui": 1,
+        "ui_on_text": "",
+        "ui_off_text": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_hasGrommetsOption",
+        "label": "Has Eyelets/Grommets Option? (hasGrommetsOption)",
+        "name": "hasGrommetsOption",
+        "type": "true_false",
+        "instructions": "فعّله لإظهار خيار العُرى المعدنية (+5.00 EUR للقطعة).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "50",
+          "class": "",
+          "id": ""
+        },
+        "message": "Yes, enable grommets",
+        "default_value": 0,
+        "ui": 1,
+        "ui_on_text": "",
+        "ui_off_text": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sections_tab",
+        "label": "Sichtbarkeit der Bereiche",
+        "name": "",
+        "type": "tab",
+        "instructions": "",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "",
+          "class": "",
+          "id": ""
+        },
+        "placement": "top",
+        "endpoint": 0
+      },
+      {
+        "key": "field_sectionDimensions",
+        "label": "1. Maße anzeigen (إظهار المقاسات)",
+        "name": "sectionDimensions",
+        "type": "select",
+        "instructions": "Automatisch = يظهر دائمًا. اختَر «Ausblenden» لإخفاء قسم المقاسات.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sectionMaterials",
+        "label": "2. Material anzeigen (إظهار المواد)",
+        "name": "sectionMaterials",
+        "type": "select",
+        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة (isFixedDesign = off).",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sectionQuantity",
+        "label": "3. Menge anzeigen (إظهار الكمية)",
+        "name": "sectionQuantity",
+        "type": "select",
+        "instructions": "Automatisch = يظهر دائمًا. عند الإخفاء تثبت الكمية على الحد الأدنى.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sectionServices",
+        "label": "4. Zusatzleistungen anzeigen (إظهار الخدمات الإضافية)",
+        "name": "sectionServices",
+        "type": "select",
+        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sectionShipping",
+        "label": "5. Versandoptionen anzeigen (إظهار الشحن)",
+        "name": "sectionShipping",
+        "type": "select",
+        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_sectionUpload",
+        "label": "6. Datei-Upload anzeigen (إظهار رفع الملف)",
+        "name": "sectionUpload",
+        "type": "select",
+        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة. عند الإخفاء لا يُطلب ملف عند الإضافة للسلة.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "33",
+          "class": "",
+          "id": ""
+        },
+        "choices": {
+          "auto": "Automatisch",
+          "show": "Immer anzeigen",
+          "hide": "Ausblenden"
+        },
+        "default_value": "auto",
+        "allow_null": 0,
+        "multiple": 0,
+        "ui": 1,
+        "return_format": "value",
+        "show_in_graphql": 1
+      }
+    ],
+    "location": [
+      [
+        {
+          "param": "post_type",
+          "operator": "==",
+          "value": "product"
+        }
+      ]
+    ],
+    "menu_order": 0,
+    "position": "normal",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": "",
+    "active": true,
+    "description": "ACF Fields group for custom printing products calculator configs. Includes section visibility controls.",
+    "show_in_graphql": 1,
+    "graphql_field_name": "productCalculatorSettings"
+  }
+]
