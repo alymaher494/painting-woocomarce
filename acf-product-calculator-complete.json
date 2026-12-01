@@ -5,7 +5,7 @@
     "fields": [
       {
         "key": "field_pricing_tab",
-        "label": "Preise & Einrichtung",
+        "label": "Preise & Einrichtung · Pricing & Setup",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -16,15 +16,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_baseCm2Price",
-        "label": "Base Price per cm² (baseCm2Price)",
+        "label": "Grundpreis pro cm² · Base price per cm² (baseCm2Price)",
         "name": "baseCm2Price",
         "type": "number",
-        "instructions": "سعر الطباعة لكل سنتيمتر مربع. مثال: 0.0035",
+        "instructions": "السعر لكل سنتيمتر مربع. مثال: 0.0035\nPrice per square centimetre. Example: 0.0035",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -43,10 +43,10 @@
       },
       {
         "key": "field_baseSetupFee",
-        "label": "Base Setup Fee (baseSetupFee)",
+        "label": "Grundeinrichtungsgebühr · Base setup fee (baseSetupFee)",
         "name": "baseSetupFee",
         "type": "number",
-        "instructions": "رسوم التجهيز الثابتة للمنتج. مثال: 4.50",
+        "instructions": "رسوم التجهيز الثابتة للمنتج. مثال: 4.50\nFixed setup fee for the product. Example: 4.50",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -65,10 +65,10 @@
       },
       {
         "key": "field_minNetPrice",
-        "label": "Minimum Net Price (minNetPrice)",
+        "label": "Mindestnettopreis · Minimum net price (minNetPrice)",
         "name": "minNetPrice",
         "type": "number",
-        "instructions": "أقل سعر صافي مسموح للمنتج. مثال: 15.00",
+        "instructions": "أقل سعر صافي مسموح. مثال: 15.00\nLowest allowed net price. Example: 15.00",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -87,7 +87,7 @@
       },
       {
         "key": "field_quantity_tab",
-        "label": "Mengen & Staffelpreise",
+        "label": "Mengen & Staffelpreise · Quantities & Bulk Pricing",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -98,15 +98,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_minQuantity",
-        "label": "Minimum Order Quantity (minQuantity)",
+        "label": "Mindestbestellmenge · Minimum order quantity (minQuantity)",
         "name": "minQuantity",
         "type": "number",
-        "instructions": "أقل كمية يمكن للعميل طلبها. مثال: 1",
+        "instructions": "أقل كمية يستطيع العميل طلبها. مثال: 1\nLowest quantity the customer can order. Example: 1",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -125,10 +125,10 @@
       },
       {
         "key": "field_maxQuantity",
-        "label": "Maximum Order Quantity (maxQuantity)",
+        "label": "Höchstbestellmenge · Maximum order quantity (maxQuantity)",
         "name": "maxQuantity",
         "type": "number",
-        "instructions": "أقصى كمية يمكن للعميل طلبها. مثال: 20",
+        "instructions": "أقصى كمية يستطيع العميل طلبها. مثال: 20\nHighest quantity the customer can order. Example: 20",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -147,10 +147,10 @@
       },
       {
         "key": "field_hideStaffelpreise",
-        "label": "Hide Staffelpreise Bulk Table? (hideStaffelpreise)",
+        "label": "Staffelpreistabelle ausblenden · Hide bulk price table (hideStaffelpreise)",
         "name": "hideStaffelpreise",
         "type": "true_false",
-        "instructions": "فعّله لإخفاء جدول الشرائح وإظهار خانة كمية بسيطة.",
+        "instructions": "فعّله لإخفاء جدول الشرائح وإظهار خانة كمية بسيطة.\nEnable to hide the tier table and show a simple quantity input.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -158,7 +158,7 @@
           "class": "",
           "id": ""
         },
-        "message": "Yes, hide bulk table",
+        "message": "Ja, Tabelle ausblenden / Yes, hide table",
         "default_value": 0,
         "ui": 1,
         "ui_on_text": "",
@@ -167,10 +167,10 @@
       },
       {
         "key": "field_isRestrictedQuantities",
-        "label": "Is Restricted Quantities? (isRestrictedQuantities)",
+        "label": "Mengen einschränken · Restrict quantities (isRestrictedQuantities)",
         "name": "isRestrictedQuantities",
         "type": "true_false",
-        "instructions": "فعّله لتقييد الكميات المسموحة بقائمة محددة.",
+        "instructions": "فعّله لتقييد الكميات المسموحة بقائمة محددة.\nEnable to restrict allowed quantities to a fixed list.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -178,7 +178,7 @@
           "class": "",
           "id": ""
         },
-        "message": "Yes, restrict quantities",
+        "message": "Ja, einschränken / Yes, restrict",
         "default_value": 0,
         "ui": 1,
         "ui_on_text": "",
@@ -187,10 +187,10 @@
       },
       {
         "key": "field_allowedQuantities",
-        "label": "Allowed Quantities List (allowedQuantities)",
+        "label": "Erlaubte Mengen · Allowed quantities (allowedQuantities)",
         "name": "allowedQuantities",
         "type": "text",
-        "instructions": "قائمة الكميات المسموحة مفصولة بفاصلة. مثال: 10,50,100,200,500,1000",
+        "instructions": "قائمة الكميات المسموحة مفصولة بفاصلة. مثال: 10,50,100\nComma-separated list of allowed quantities. Example: 10,50,100",
         "required": 0,
         "conditional_logic": [
           [
@@ -212,7 +212,7 @@
       },
       {
         "key": "field_size_tab",
-        "label": "Größen & Presets",
+        "label": "Größen & Presets · Sizes & Presets",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -223,15 +223,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_isPresetOnly",
-        "label": "Is Preset Sizes Only? (isPresetOnly)",
+        "label": "Nur Standardgrößen · Preset sizes only (isPresetOnly)",
         "name": "isPresetOnly",
         "type": "true_false",
-        "instructions": "فعّله لإخفاء إدخال المقاس اليدوي وإجبار العميل على المقاسات الجاهزة.",
+        "instructions": "فعّله لإخفاء إدخال المقاس اليدوي وإجبار العميل على المقاسات الجاهزة.\nEnable to hide manual size entry and force presets.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -239,7 +239,7 @@
           "class": "",
           "id": ""
         },
-        "message": "Yes, force presets only",
+        "message": "Ja, nur Presets / Yes, presets only",
         "default_value": 0,
         "ui": 1,
         "ui_on_text": "",
@@ -248,10 +248,10 @@
       },
       {
         "key": "field_minWidth",
-        "label": "Minimum Width in cm (minWidth)",
+        "label": "Mindestbreite (cm) · Minimum width (minWidth)",
         "name": "minWidth",
         "type": "number",
-        "instructions": "أقل عرض بالسنتيمتر (للمقاس الحر فقط).",
+        "instructions": "أقل عرض بالسنتيمتر للمقاس الحر.\nMinimum width in centimetres for custom sizes.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -270,10 +270,10 @@
       },
       {
         "key": "field_minHeight",
-        "label": "Minimum Height in cm (minHeight)",
+        "label": "Mindesthöhe (cm) · Minimum height (minHeight)",
         "name": "minHeight",
         "type": "number",
-        "instructions": "أقل ارتفاع بالسنتيمتر (للمقاس الحر فقط).",
+        "instructions": "أقل ارتفاع بالسنتيمتر للمقاس الحر.\nMinimum height in centimetres for custom sizes.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -292,10 +292,10 @@
       },
       {
         "key": "field_maxWidth",
-        "label": "Maximum Width in cm (maxWidth)",
+        "label": "Höchstbreite (cm) · Maximum width (maxWidth)",
         "name": "maxWidth",
         "type": "number",
-        "instructions": "أقصى عرض بالسنتيمتر (للمقاس الحر فقط).",
+        "instructions": "أقصى عرض بالسنتيمتر للمقاس الحر.\nMaximum width in centimetres for custom sizes.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -314,10 +314,10 @@
       },
       {
         "key": "field_maxHeight",
-        "label": "Maximum Height in cm (maxHeight)",
+        "label": "Höchsthöhe (cm) · Maximum height (maxHeight)",
         "name": "maxHeight",
         "type": "number",
-        "instructions": "أقصى ارتفاع بالسنتيمتر (للمقاس الحر فقط).",
+        "instructions": "أقصى ارتفاع بالسنتيمتر للمقاس الحر.\nMaximum height in centimetres for custom sizes.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -336,10 +336,10 @@
       },
       {
         "key": "field_presets",
-        "label": "Preset Sizes List (presets)",
+        "label": "Standardgrößen-Liste · Preset sizes list (presets)",
         "name": "presets",
         "type": "textarea",
-        "instructions": "المقاسات الجاهزة بصيغة JSON. اتركه فاضي للمقاس الحر.\nFormat: [{\"label\":\"A7\",\"desc\":\"Kompakt\",\"w\":7.4,\"h\":10.5,\"price\":8.90}]",
+        "instructions": "المقاسات الجاهزة بصيغة JSON. اتركه فارغًا للمقاس الحر.\nPreset sizes as JSON. Leave empty for custom sizes.\nمثال / Example: [{\"label\":\"A7\",\"desc\":\"Kompakt\",\"w\":7.4,\"h\":10.5,\"price\":8.90}]",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -356,7 +356,7 @@
       },
       {
         "key": "field_content_tab",
-        "label": "Material & Inhalte",
+        "label": "Material & Inhalte · Materials & Content",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -367,15 +367,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_materials",
-        "label": "Materials List (materials)",
+        "label": "Materialliste · Materials list (materials)",
         "name": "materials",
         "type": "textarea",
-        "instructions": "المواد بصيغة JSON. كل مادة لها معامل سعر extraFactor (1.0 = السعر الأساسي).\nFormat: [{\"name\":\"Vinyl Weißmatt\",\"desc\":\"Very durable\",\"extraFactor\":1.0}]",
+        "instructions": "المواد بصيغة JSON. معامل السعر extraFactor: 1.0 = السعر الأساسي.\nMaterials as JSON. Price factor extraFactor: 1.0 = base price.\nمثال / Example: [{\"name\":\"Vinyl Weißmatt\",\"desc\":\"Very durable\",\"extraFactor\":1.0}]",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -392,10 +392,10 @@
       },
       {
         "key": "field_specifications",
-        "label": "Product Specifications List (specifications)",
+        "label": "Produktspezifikationen · Product specifications (specifications)",
         "name": "specifications",
         "type": "textarea",
-        "instructions": "مواصفات المنتج — كل مواصفة في سطر منفصل.",
+        "instructions": "مواصفة واحدة في كل سطر.\nOne specification per line.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -412,7 +412,7 @@
       },
       {
         "key": "field_type_tab",
-        "label": "Produkttyp",
+        "label": "Produkttyp · Product Type",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -423,15 +423,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_isFixedDesign",
-        "label": "Is Fixed Design Product? (isFixedDesign)",
+        "label": "Fertigdesign · Fixed design / no upload (isFixedDesign)",
         "name": "isFixedDesign",
         "type": "true_false",
-        "instructions": "فعّله للمنتجات الجاهزة التي لا تحتاج رفع ملف تصميم.",
+        "instructions": "فعّله للمنتجات الجاهزة التي لا تحتاج رفع ملف تصميم.\nEnable for ready-made products that do not require a file upload.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -439,7 +439,7 @@
           "class": "",
           "id": ""
         },
-        "message": "Yes, fixed design / no upload",
+        "message": "Ja, Fertigdesign / Yes, fixed design",
         "default_value": 0,
         "ui": 1,
         "ui_on_text": "",
@@ -448,10 +448,10 @@
       },
       {
         "key": "field_hasGrommetsOption",
-        "label": "Has Eyelets/Grommets Option? (hasGrommetsOption)",
+        "label": "Ösen-Option · Grommets option (hasGrommetsOption)",
         "name": "hasGrommetsOption",
         "type": "true_false",
-        "instructions": "فعّله لإظهار خيار العُرى المعدنية (+5.00 EUR للقطعة).",
+        "instructions": "فعّله لإظهار خيار العُرى المعدنية (+5,00 € للقطعة).\nEnable to show the eyelets option (+5.00 EUR per piece).",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -459,7 +459,7 @@
           "class": "",
           "id": ""
         },
-        "message": "Yes, enable grommets",
+        "message": "Ja, Ösen / Yes, grommets",
         "default_value": 0,
         "ui": 1,
         "ui_on_text": "",
@@ -468,7 +468,7 @@
       },
       {
         "key": "field_sections_tab",
-        "label": "Sichtbarkeit der Bereiche",
+        "label": "Sichtbarkeit der Bereiche · Section Visibility",
         "name": "",
         "type": "tab",
         "instructions": "",
@@ -479,15 +479,15 @@
           "class": "",
           "id": ""
         },
-        "placement": "top",
+        "placement": "left",
         "endpoint": 0
       },
       {
         "key": "field_sectionDimensions",
-        "label": "1. Maße anzeigen (إظهار المقاسات)",
+        "label": "1. Maße anzeigen · Show dimensions (sectionDimensions)",
         "name": "sectionDimensions",
         "type": "select",
-        "instructions": "Automatisch = يظهر دائمًا. اختَر «Ausblenden» لإخفاء قسم المقاسات.",
+        "instructions": "Automatisch = immer sichtbar.\nAutomatisch = ظاهر دائمًا.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -496,9 +496,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,
@@ -509,10 +509,10 @@
       },
       {
         "key": "field_sectionMaterials",
-        "label": "2. Material anzeigen (إظهار المواد)",
+        "label": "2. Material anzeigen · Show materials (sectionMaterials)",
         "name": "sectionMaterials",
         "type": "select",
-        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة (isFixedDesign = off).",
+        "instructions": "Automatisch = nur bei Produkten ohne Fertigdesign.\nAutomatisch = يظهر فقط للمنتجات غير الجاهزة.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -521,9 +521,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,
@@ -534,10 +534,10 @@
       },
       {
         "key": "field_sectionQuantity",
-        "label": "3. Menge anzeigen (إظهار الكمية)",
+        "label": "3. Menge anzeigen · Show quantity (sectionQuantity)",
         "name": "sectionQuantity",
         "type": "select",
-        "instructions": "Automatisch = يظهر دائمًا. عند الإخفاء تثبت الكمية على الحد الأدنى.",
+        "instructions": "Automatisch = immer sichtbar.\nAutomatisch = ظاهر دائمًا.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -546,9 +546,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,
@@ -559,10 +559,10 @@
       },
       {
         "key": "field_sectionServices",
-        "label": "4. Zusatzleistungen anzeigen (إظهار الخدمات الإضافية)",
+        "label": "4. Zusatzleistungen anzeigen · Show extra services (sectionServices)",
         "name": "sectionServices",
         "type": "select",
-        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة.",
+        "instructions": "Automatisch = nur bei Produkten ohne Fertigdesign.\nAutomatisch = يظهر فقط للمنتجات غير الجاهزة.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -571,9 +571,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,
@@ -584,10 +584,10 @@
       },
       {
         "key": "field_sectionShipping",
-        "label": "5. Versandoptionen anzeigen (إظهار الشحن)",
+        "label": "5. Versandoptionen anzeigen · Show shipping options (sectionShipping)",
         "name": "sectionShipping",
         "type": "select",
-        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة.",
+        "instructions": "Automatisch = nur bei Produkten ohne Fertigdesign.\nAutomatisch = يظهر فقط للمنتجات غير الجاهزة.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -596,9 +596,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,
@@ -609,10 +609,10 @@
       },
       {
         "key": "field_sectionUpload",
-        "label": "6. Datei-Upload anzeigen (إظهار رفع الملف)",
+        "label": "6. Datei-Upload anzeigen · Show file upload (sectionUpload)",
         "name": "sectionUpload",
         "type": "select",
-        "instructions": "Automatisch = يظهر فقط للمنتجات غير الجاهزة. عند الإخفاء لا يُطلب ملف عند الإضافة للسلة.",
+        "instructions": "Automatisch = nur bei Produkten ohne Fertigdesign. Beim Ausblenden wird keine Datei verlangt.\nAutomatisch = يظهر فقط للمنتجات غير الجاهزة. عند الإخفاء لا يُطلب ملف.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -621,9 +621,9 @@
           "id": ""
         },
         "choices": {
-          "auto": "Automatisch",
-          "show": "Immer anzeigen",
-          "hide": "Ausblenden"
+          "auto": "Automatisch / Automatic",
+          "show": "Immer anzeigen / Always show",
+          "hide": "Ausblenden / Hide"
         },
         "default_value": "auto",
         "allow_null": 0,

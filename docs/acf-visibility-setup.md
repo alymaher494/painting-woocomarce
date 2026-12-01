@@ -25,6 +25,13 @@ Importing it replaces the need to add any field by hand.
 4. Confirm the group shows **30 fields** and GraphQL name
    `productCalculatorSettings`.
 
+All six tabs use `placement: "left"`, so they render as a vertical sidebar
+instead of a horizontal row of tabs.
+
+Field labels are German + English, and the instructions are Arabic + English.
+Select choices are bilingual (`Automatisch / Automatic`, etc.), while the stored
+value stays `auto` / `show` / `hide`.
+
 Do **not** import `acf-calculator-fields.json` - it is the old partial file and
 has been removed from the repository.
 

@@ -472,23 +472,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           return parsed.length > 0 ? parsed : undefined;
         };
 
-        // ACF select stores the value ("auto"/"show"/"hide"); the labels are
-        // accepted too in case return_format is set to "label".
+        // ACF select stores the value ("auto"/"show"/"hide"). Labels are
+        // accepted too in case return_format is set to "label"; the imported
+        // group uses bilingual labels such as "Immer anzeigen / Always show".
         const parseVisibility = (value: unknown): SectionVisibility | undefined => {
           if (typeof value !== "string") return undefined;
-          switch (value.trim().toLowerCase()) {
-            case "show":
-            case "immer anzeigen":
-              return "show";
-            case "hide":
-            case "ausblenden":
-              return "hide";
-            case "auto":
-            case "automatisch":
-              return "auto";
-            default:
-              return undefined;
+          const label = value.trim().toLowerCase();
+          if (label.startsWith("show") || label.includes("immer anzeigen") || label.includes("always show")) {
+            return "show";
           }
+          if (label.startsWith("hide") || label.includes("ausblenden")) {
+            return "hide";
+          }
+          if (label.startsWith("auto") || label.includes("automatisch") || label.includes("automatic")) {
+            return "auto";
+          }
+          return undefined;
         };
 
         const toPlainText = (value: unknown): string | undefined => {
