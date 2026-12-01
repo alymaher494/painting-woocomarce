@@ -302,7 +302,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   const sections = useMemo(() => {
     const autoVisible: Record<SectionKey, boolean> = {
       dimensions: true,
-      materials: (product.materials?.length || 0) > 1,
+      materials: !product.isFixedDesign,
       quantity: true,
       services: !product.isFixedDesign,
       shipping: !product.isFixedDesign,

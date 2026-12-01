@@ -9,7 +9,7 @@ calculator section is shown:
 | Section | ACF field | `Automatisch` means |
 |---|---|---|
 | 1. Maße | `sectionDimensions` | always visible |
-| 2. Material & Ausführung | `sectionMaterials` | visible only if more than one material |
+| 2. Material & Ausführung | `sectionMaterials` | visible only when the product is not a fixed design |
 | 3. Bestellmenge & Staffelpreise | `sectionQuantity` | always visible |
 | 4. Zusatzleistungen | `sectionServices` | visible only when the product is not a fixed design |
 | 5. Versandoptionen | `sectionShipping` | visible only when the product is not a fixed design |
@@ -72,17 +72,15 @@ specifications and the missing prices).
 The script only fills fields whose raw post meta is still empty. Existing
 values such as `maxQuantity = 20` are never overwritten.
 
-## Step 4 - Recommended per-product visibility
+## Step 4 - Optional per-product overrides
 
-After the seed, set these values in the product editor:
+The automatic rules already hide the material, service, shipping and upload
+sections for fixed-design products (for example Fertige Aufkleber). Nothing has
+to be changed after the seed.
 
-| Product | Field | Value |
-|---|---|---|
-| Fertige Aufkleber (Pizza Design) | 2. Material anzeigen | `Ausblenden` |
-
-That product is a fixed-design product (size + quantity only), but it had two
-hardcoded materials which made the material section appear. Everything else can
-stay on `Automatisch`.
+If a fixed-design product should still offer material choices (for example the
+B2B poster), set **2. Material anzeigen** to `Immer anzeigen` in that product.
+The same works in reverse for every other section.
 
 ---
 
