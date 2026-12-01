@@ -183,12 +183,27 @@ const PRODUCT_CALCULATOR_FIELDS = `
   }
 `;
 
-function getProductBySlugQuery(includeAcf: boolean) {
+// Optional visibility switches. Kept in a separate selection set so the
+// frontend still works on sites where these ACF fields have not been added yet
+// (GraphQL rejects the whole query when one selected field is unknown).
+const PRODUCT_SECTION_FIELDS = `
+  productCalculatorSettings {
+    sectionDimensions
+    sectionMaterials
+    sectionQuantity
+    sectionServices
+    sectionShipping
+    sectionUpload
+  }
+`;
+
+function getProductBySlugQuery({ includeAcf, includeSections }: { includeAcf: boolean; includeSections: boolean }) {
   return `
     query GetProductBySlug($slug: ID!) {
       product(id: $slug, idType: SLUG) {
         ${PRODUCT_FIELDS}
         ${includeAcf ? PRODUCT_CALCULATOR_FIELDS : ""}
+        ${includeAcf && includeSections ? PRODUCT_SECTION_FIELDS : ""}
       }
     }
   `;
@@ -196,15 +211,33 @@ function getProductBySlugQuery(includeAcf: boolean) {
 
 // 6. Fetch single WooCommerce Product by slug with metadata and ACF settings
 export async function getWooProductBySlug(slug: string) {
-  const data = await fetchAPI(getProductBySlugQuery(true), { variables: { slug } });
+  const data = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: true }), {
+    variables: { slug },
+  });
   if (data?.product) {
     return data.product;
+  }
+
+  // The section visibility fields may not be registered yet.
+  const acfData = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: false }), {
+    variables: { slug },
+  });
+  if (acfData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] Section visibility fields are missing for "${slug}". ` +
+          'Every section falls back to "auto". Add the section* fields in ACF and clear the WPGraphQL schema cache.'
+      );
+    }
+    return acfData.product;
   }
 
   // Retry without the ACF field group. If the "WPGraphQL for ACF" field group
   // is not registered yet, the whole query would fail and every product page
   // would silently fall back to hardcoded data.
-  const legacyData = await fetchAPI(getProductBySlugQuery(false), { variables: { slug } });
+  const legacyData = await fetchAPI(getProductBySlugQuery({ includeAcf: false, includeSections: false }), {
+    variables: { slug },
+  });
   if (legacyData?.product) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(

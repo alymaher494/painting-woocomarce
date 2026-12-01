@@ -7,8 +7,12 @@ import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAle
 import { useCart } from "@/context/CartContext";
 import { getWooProductBySlug } from "@/lib/api";
 
+type SectionKey = "dimensions" | "materials" | "quantity" | "services" | "shipping" | "upload";
+type SectionVisibility = "auto" | "show" | "hide";
+
 interface ProductInfo {
   name: string;
+  description?: string;
   category: string;
   image: string;
   thumbnails: string[];
@@ -30,6 +34,7 @@ interface ProductInfo {
   minQuantity?: number;
   maxQuantity?: number;
   specifications?: string[];
+  sectionVisibility?: Partial<Record<SectionKey, SectionVisibility>>;
 }
 
 const PRODUCT_DATA: Record<string, ProductInfo> = {
@@ -291,6 +296,40 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     [fallbackProduct, dynamicProduct]
   );
 
+  // Section visibility: an explicit ACF choice wins; "auto" reproduces the
+  // historical behaviour so products do not change on deploy until the editor
+  // sets a section to "Immer anzeigen" or "Ausblenden".
+  const sections = useMemo(() => {
+    const autoVisible: Record<SectionKey, boolean> = {
+      dimensions: true,
+      materials: (product.materials?.length || 0) > 1,
+      quantity: true,
+      services: !product.isFixedDesign,
+      shipping: !product.isFixedDesign,
+      upload: !product.isFixedDesign,
+    };
+
+    const isVisible = (key: SectionKey): boolean => {
+      const choice = product.sectionVisibility?.[key];
+      if (choice === "show") return true;
+      if (choice === "hide") return false;
+      return autoVisible[key];
+    };
+
+    const order: SectionKey[] = [
+      "dimensions",
+      "materials",
+      "quantity",
+      "services",
+      "shipping",
+      "upload",
+    ];
+    const numbers = new Map<SectionKey, number>();
+    order.filter(isVisible).forEach((key, index) => numbers.set(key, index + 1));
+
+    return { isVisible, numbers };
+  }, [product]);
+
   // Configurator States
   const [width, setWidth] = useState<number>(product.presets ? product.presets[0].w : (product.minWidth || 10));
   const [height, setHeight] = useState<number>(product.presets ? product.presets[0].h : (product.minHeight || 10));
@@ -433,8 +472,34 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           return parsed.length > 0 ? parsed : undefined;
         };
 
+        // ACF select stores the value ("auto"/"show"/"hide"); the labels are
+        // accepted too in case return_format is set to "label".
+        const parseVisibility = (value: unknown): SectionVisibility | undefined => {
+          if (typeof value !== "string") return undefined;
+          switch (value.trim().toLowerCase()) {
+            case "show":
+            case "immer anzeigen":
+              return "show";
+            case "hide":
+            case "ausblenden":
+              return "hide";
+            case "auto":
+            case "automatisch":
+              return "auto";
+            default:
+              return undefined;
+          }
+        };
+
+        const toPlainText = (value: unknown): string | undefined => {
+          if (typeof value !== "string") return undefined;
+          const text = value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+          return text || undefined;
+        };
+
         const mappedProduct: Partial<ProductInfo> = {
           name: wpProduct.name || undefined,
+          description: toPlainText(wpProduct.description),
           category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
           image: wpProduct.image?.sourceUrl || undefined,
           baseCm2Price: pickNumber("baseCm2Price"),
@@ -455,6 +520,14 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           presets: parseJsonArray(pickRaw("presets"), "presets") as ProductInfo["presets"],
           materials: parseJsonArray(pickRaw("materials"), "materials") as ProductInfo["materials"],
           specifications: parseSpecifications(pickRaw("specifications")),
+          sectionVisibility: {
+            dimensions: parseVisibility(pickRaw("sectionDimensions")),
+            materials: parseVisibility(pickRaw("sectionMaterials")),
+            quantity: parseVisibility(pickRaw("sectionQuantity")),
+            services: parseVisibility(pickRaw("sectionServices")),
+            shipping: parseVisibility(pickRaw("sectionShipping")),
+            upload: parseVisibility(pickRaw("sectionUpload")),
+          },
         };
 
         Object.keys(mappedProduct).forEach((key) => {
@@ -617,8 +690,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       }
     }
 
-    // 2. Validation for Design Upload (Type 1 doesn't require upload)
-    if (!product.isFixedDesign && !file) {
+    // 2. Validation for Design Upload (only when the upload section is shown)
+    if (sections.isVisible("upload") && !file) {
       setFileError("Bitte laden Sie vor dem Hinzufügen zum Warenkorb eine Druckdatei hoch.");
       document.getElementById("uploader-section")?.scrollIntoView({ behavior: "smooth" });
       return;
@@ -772,13 +845,18 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             <span className="text-slate-500 text-xs font-bold uppercase tracking-wider">{product.category}</span>
             <h1 className="text-3xl md:text-4xl font-black text-foreground mt-1">{product.name}</h1>
             <p className="text-xs text-slate-500 mt-2 max-w-2xl leading-relaxed">
-              Precision-cut, weather-resistant vinyl prints for brands that demand the best quality. Perfect for professional presentation.
+              {product.description
+                ? product.description.length > 240
+                  ? `${product.description.slice(0, 240).trimEnd()}…`
+                  : product.description
+                : "Precision-cut, weather-resistant vinyl prints for brands that demand the best quality. Perfect for professional presentation."}
             </p>
           </div>
 
           {/* 1. Choose Size Preset / Custom */}
+          {sections.isVisible("dimensions") && (
           <div className="flex flex-col gap-4">
-            <h3 className="text-foreground font-bold text-sm">1. Maße wählen</h3>
+            <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("dimensions")}. Maße wählen</h3>
             {product.presets && (
               <div className="grid grid-cols-3 gap-4">
                 {product.presets.map((preset, i) => (
@@ -840,11 +918,12 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
               </div>
             )}
           </div>
+          )}
 
           {/* 2. Select Material (only meaningful when there is a choice) */}
-          {(product.materials?.length || 0) > 1 && (
+          {sections.isVisible("materials") && (
             <div className="flex flex-col gap-4">
-              <h3 className="text-foreground font-bold text-sm">2. Material & Ausführung</h3>
+              <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("materials")}. Material & Ausführung</h3>
                 <div className="flex flex-col gap-3">
                   {product.materials.map((m) => (
                     <label
@@ -880,9 +959,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             </div>
           )}
 
-          {/* 3. Quantity & Pricing Table (always visible; mode driven by hideStaffelpreise) */}
+          {/* 3. Quantity & Pricing Table (mode driven by hideStaffelpreise) */}
+          {sections.isVisible("quantity") && (
           <div className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">3. Bestellmenge & Staffelpreise</h3>
+                <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("quantity")}. Bestellmenge & Staffelpreise</h3>
                 
                 {product.hideStaffelpreise ? (
                   /* Simple direct input for small individual quantities (Type 1 and Type 2) */
@@ -975,14 +1055,21 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   </>
                 )}
           </div>
+          )}
 
-          <>
-            <hr className="border-[#e7e8e9]" />
+          {(sections.isVisible("services") || sections.isVisible("shipping")) && (
+            <>
+              <hr className="border-[#e7e8e9]" />
 
-            {/* Extra Services & Delivery */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">4. Zusatzleistungen</h3>
+              {/* Extra Services & Delivery */}
+              <div
+                className={`grid grid-cols-1 gap-8 ${
+                  sections.isVisible("services") && sections.isVisible("shipping") ? "md:grid-cols-2" : ""
+                }`}
+              >
+                {sections.isVisible("services") && (
+                <div className="flex flex-col gap-4">
+                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("services")}. Zusatzleistungen</h3>
                 <div className="flex flex-col gap-3">
                   <label className="flex items-center gap-3 text-slate-600 hover:text-foreground cursor-pointer select-none">
                     <input
@@ -1015,9 +1102,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   )}
                 </div>
               </div>
+                )}
 
-              <div className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">5. Versandoptionen</h3>
+                {sections.isVisible("shipping") && (
+                <div className="flex flex-col gap-4">
+                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("shipping")}. Versandoptionen</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: "standard", label: "Standard", desc: "4-5 Tage", price: "0,00 €" },
@@ -1042,16 +1131,18 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   ))}
                 </div>
               </div>
-            </div>
-          </>
+                )}
+              </div>
+            </>
+          )}
 
-          {!product.isFixedDesign && (
+          {sections.isVisible("upload") && (
             <>
               <hr className="border-[#e7e8e9]" />
 
-              {/* 6. File Upload */}
+              {/* File Upload */}
               <div id="uploader-section" className="flex flex-col gap-4">
-                <h3 className="text-foreground font-bold text-sm">6. Druckdatei hochladen</h3>
+                <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("upload")}. Druckdatei hochladen</h3>
                 
                 {!file ? (
                   <div className="border-2 border-dashed border-[#e7e8e9] rounded-2xl p-8 text-center bg-[#f8f9fa] hover:border-primary hover:bg-[#f3f4f5] transition-colors relative">
@@ -1129,29 +1220,6 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             </div>
 
             <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-              {product.isFixedDesign && (
-                <div className="flex items-center gap-3 bg-white px-4 py-2.5 rounded-full border border-[#e7e8e9] w-full md:w-auto justify-center">
-                  <span className="text-xs text-slate-500 font-bold whitespace-nowrap">Menge:</span>
-                  <input
-                    type="number"
-                    min={product.minQuantity || 1}
-                    max={product.maxQuantity || undefined}
-                    value={quantity}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value) || (product.minQuantity || 1);
-                      const min = product.minQuantity || 1;
-                      const max = product.maxQuantity || 999999;
-                      setQuantity(Math.min(max, Math.max(min, val)));
-                    }}
-                    className="w-12 text-center text-xs font-bold focus:outline-none"
-                  />
-                  {product.maxQuantity && (
-                    <span className="text-[10px] text-slate-400 font-semibold whitespace-nowrap">
-                      (Max. {product.maxQuantity})
-                    </span>
-                  )}
-                </div>
-              )}
               <button
                 onClick={handleAddToCart}
                 type="button"
