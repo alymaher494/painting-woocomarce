@@ -37,9 +37,9 @@ AR: ...
 EN: ...
 ```
 
-The stored values stay `auto` / `show` / `hide`. On the storefront the German
-UI text is unchanged; Arabic and English appear as two separate muted lines
-under each label, with `dir="rtl"` scoped to the Arabic line only.
+The stored values stay `auto` / `show` / `hide`. The DE/AR/EN lines are there
+to guide the editor in WP admin only; the storefront keeps the existing German
+UI text unchanged.
 
 Do **not** import `acf-calculator-fields.json` - it is the old partial file and
 has been removed from the repository.
