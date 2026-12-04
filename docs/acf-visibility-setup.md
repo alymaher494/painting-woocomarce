@@ -37,6 +37,14 @@ AR: ...
 EN: ...
 ```
 
+ACF renders field instructions as HTML and collapses raw newlines, so the JSON
+stores `<br>` between the languages. Arabic lines are wrapped in
+`<span dir="rtl">...</span>` so they cannot pull the German/English text into an
+RTL flow. When editing the field group in WP admin, the instructions textarea
+will show `<br>` and `<span dir="rtl">` tags; that is expected. Do not replace
+them with plain line breaks, or the languages will merge again on the product
+edit screen.
+
 The stored values stay `auto` / `show` / `hide`. The DE/AR/EN lines are there
 to guide the editor in WP admin only; the storefront keeps the existing German
 UI text unchanged.
