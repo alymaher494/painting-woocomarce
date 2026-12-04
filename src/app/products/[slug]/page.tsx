@@ -34,8 +34,107 @@ interface ProductInfo {
   minQuantity?: number;
   maxQuantity?: number;
   specifications?: string[];
+  priceTiers?: { min: number; max: number; discount: number }[];
   sectionVisibility?: Partial<Record<SectionKey, SectionVisibility>>;
 }
+
+// ---------------------------------------------------------------------------
+// Quantity tiers (Staffelpreise) + material list parsing.
+// Both accept either JSON or a plain one-line-per-row format, so the client can
+// edit them in ACF without touching JSON:
+//   priceTiers:    "10-19 | 5"   (from-to | percent discount)
+//   materials:     "Vinyl Matt | Matte finish | 1.15"   (name | desc | factor)
+// When priceTiers is empty the legacy hardcoded ladder below is used, so
+// nothing changes on products the client has not configured yet.
+// ---------------------------------------------------------------------------
+type PriceTier = { min: number; max: number; discount: number };
+
+const LEGACY_TIER_DISCOUNT = (qty: number): number => {
+  if (qty >= 500) return 0.45;
+  if (qty >= 250) return 0.62;
+  if (qty >= 100) return 0.85;
+  if (qty >= 50) return 0.95;
+  return 1.0;
+};
+
+const splitRows = (value: unknown): any[] => {
+  if (value === null || value === undefined || value === "") return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // not JSON, fall through to the line format
+    }
+  }
+  return trimmed
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.split("|").map((part) => part.trim()));
+};
+
+const parsePriceTiers = (value: unknown): PriceTier[] | undefined => {
+  const tiers = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        const nums = String(row[0] || "").match(/\d+/g) || [];
+        return {
+          min: parseInt(nums[0] || "0", 10),
+          max: nums[1] ? parseInt(nums[1], 10) : 999999,
+          discount: parseFloat(String(row[1] || "0").replace(",", ".").replace(/[^\d.]/g, "")) || 0,
+        };
+      }
+      const min = Number(row.min ?? row.from ?? 0);
+      const max = Number(row.max ?? row.to ?? 0) || 999999;
+      const discount = Number(row.discount ?? row.percent ?? row.rabatt ?? 0);
+      return { min, max, discount };
+    })
+    .filter((t) => Number.isFinite(t.min) && t.min > 0)
+    .sort((a, b) => a.min - b.min);
+  return tiers.length ? tiers : undefined;
+};
+
+const tierDiscountFactor = (qty: number, tiers?: PriceTier[]): number => {
+  if (!tiers || !tiers.length) return LEGACY_TIER_DISCOUNT(qty);
+  if (qty < tiers[0].min) return 1.0; // below the first tier: no discount
+  let chosen = tiers[0];
+  for (const tier of tiers) if (qty >= tier.min) chosen = tier;
+  const percent = Math.max(0, Math.min(100, chosen.discount));
+  return 1 - percent / 100;
+};
+
+const tierRowQuantities = (tiers?: PriceTier[], minQuantity?: number): number[] => {
+  if (!tiers || !tiers.length) return [50, 100, 250, 500];
+  const rows = tiers.map((tier) => tier.min);
+  const lowest = minQuantity && minQuantity > 0 ? minQuantity : 1;
+  if (lowest < rows[0]) rows.unshift(lowest);
+  return rows;
+};
+
+const parseMaterials = (value: unknown): ProductInfo["materials"] | undefined => {
+  const materials = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        return {
+          name: String(row[0] || "").trim(),
+          desc: String(row[1] || "").trim(),
+          extraFactor: parseFloat(String(row[2] || "1").replace(",", ".")) || 1,
+        };
+      }
+      return {
+        name: String(row.name ?? row.label ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? "").trim(),
+        extraFactor: Number(row.extraFactor ?? row.factor ?? 1) || 1,
+      };
+    })
+    .filter((material) => material.name);
+  return materials.length ? materials : undefined;
+};
 
 const PRODUCT_DATA: Record<string, ProductInfo> = {
   "fertige-aufkleber": {
@@ -517,7 +616,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           isRestrictedQuantities: pickBoolean("isRestrictedQuantities"),
           allowedQuantities: parseAllowedQuantities(pickRaw("allowedQuantities")),
           presets: parseJsonArray(pickRaw("presets"), "presets") as ProductInfo["presets"],
-          materials: parseJsonArray(pickRaw("materials"), "materials") as ProductInfo["materials"],
+          materials: parseMaterials(pickRaw("materials")),
+          priceTiers: parsePriceTiers(pickRaw("priceTiers")),
           specifications: parseSpecifications(pickRaw("specifications")),
           sectionVisibility: {
             dimensions: parseVisibility(pickRaw("sectionDimensions")),
@@ -612,7 +712,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       // Bulk discount tiers based on quantity
       let bulkDiscountFactor = 1.0;
-      if (product.isFixedDesign || (product.maxQuantity && product.maxQuantity <= 20)) {
+      if (product.priceTiers && product.priceTiers.length) {
+        // Client-defined tiers from ACF (priceTiers) always win.
+        bulkDiscountFactor = tierDiscountFactor(quantity, product.priceTiers);
+      } else if (product.isFixedDesign || (product.maxQuantity && product.maxQuantity <= 20)) {
         // 10% discount for each unit increase above 1 (e.g. 1 unit = 0% off, 2 units = 10% off, 3 units = 20% off... up to 50% max)
         const discountStep = 0.10;
         const totalDiscount = Math.min(0.50, (quantity - 1) * discountStep);
@@ -743,11 +846,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       rawPrintCost = area * product.baseCm2Price * materialFactor;
     }
     
-    let discount = 1.0;
-    if (tierQty >= 500) discount = 0.45;
-    else if (tierQty >= 250) discount = 0.62;
-    else if (tierQty >= 100) discount = 0.85;
-    else if (tierQty >= 50) discount = 0.95;
+    const discount = tierDiscountFactor(tierQty, product.priceTiers);
 
     const baseSetup = product.baseSetupFee;
     const netSingle = (rawPrintCost * discount) + baseSetup;
@@ -1017,7 +1116,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                         <tbody className="divide-y divide-[#e7e8e9]">
                           {(product.isRestrictedQuantities && product.allowedQuantities
                             ? product.allowedQuantities
-                            : [50, 100, 250, 500]
+                            : tierRowQuantities(product.priceTiers, product.minQuantity || 1)
                           ).map((tierQty) => {
                             const prices = getTierPrice(tierQty);
                             return (

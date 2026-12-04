@@ -166,6 +166,26 @@
         "show_in_graphql": 1
       },
       {
+        "key": "field_priceTiers",
+        "label": "Staffelpreise (priceTiers)",
+        "name": "priceTiers",
+        "type": "textarea",
+        "instructions": "DE: Staffelpreise als Zeilen: von-bis | Rabatt in Prozent. Leer = alte Staffel.\nAR: شرائح الأسعار كأسطر: من-إلى | نسبة الخصم. اتركه فارغًا = الشرائح القديمة.\nEN: Price tiers as rows: from-to | discount percent. Empty = legacy tiers.\nBeispiel / مثال / Example:\n1-9 | 0\n10-19 | 5\n20-49 | 10\n50-999 | 15",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "1-9 | 0\n10-19 | 5\n20-49 | 10\n50-999 | 15",
+        "maxlength": "",
+        "rows": 5,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
         "key": "field_isRestrictedQuantities",
         "label": "Mengen einschränken (isRestrictedQuantities)",
         "name": "isRestrictedQuantities",
@@ -375,7 +395,7 @@
         "label": "Materialliste (materials)",
         "name": "materials",
         "type": "textarea",
-        "instructions": "DE: Materialien als JSON. extraFactor 1.0 = Grundpreis.\nAR: المواد بصيغة JSON. المعامل 1.0 = السعر الأساسي.\nEN: Materials as JSON. extraFactor 1.0 = base price.\nBeispiel / مثال / Example: [{\"name\":\"Vinyl Weißmatt\",\"desc\":\"Very durable\",\"extraFactor\":1.0}]",
+        "instructions": "DE: Eine Materialzeile pro Zeile: Name | Beschreibung | Faktor. Faktor 1.0 = Grundpreis. JSON wird weiterhin akzeptiert.\nAR: كل مادة في سطر: الاسم | الوصف | المعامل. المعامل 1.0 = السعر الأساسي. صيغة JSON مقبولة أيضًا.\nEN: One material per line: name | description | factor. Factor 1.0 = base price. JSON is still accepted.\nBeispiel / مثال / Example:\nVinyl Weißmatt | Sehr haltbar | 1.0\nVinyl Hochglanz | Glänzend | 1.15",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -384,7 +404,7 @@
           "id": ""
         },
         "default_value": "",
-        "placeholder": "[{\"name\":\"Premium Haftpapier\",\"desc\":\"Eco-friendly\",\"extraFactor\":1.0}]",
+        "placeholder": "Vinyl Weißmatt | Sehr haltbar | 1.0\nVinyl Hochglanz | Glänzend | 1.15",
         "maxlength": "",
         "rows": 4,
         "new_lines": "",

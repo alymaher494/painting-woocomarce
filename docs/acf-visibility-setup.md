@@ -1,7 +1,7 @@
 # ACF Product Calculator - full import (no manual field creation)
 
 `acf-product-calculator-complete.json` is the single source of truth. It contains
-the whole `Product Calculator Settings` field group (29 data fields + tabs),
+the whole `Product Calculator Settings` field group (25 data fields + 6 tabs),
 including the six section-visibility selects.
 
 Importing it replaces the need to add any field by hand.
@@ -22,7 +22,7 @@ Importing it replaces the need to add any field by hand.
 1. Go to **ACF -> Tools** (in newer ACF: **Field Groups -> Import**).
 2. Choose `acf-product-calculator-complete.json` from the repository root.
 3. Click **Import**, then **Activate** the imported group if it is not active.
-4. Confirm the group shows **30 fields** and GraphQL name
+4. Confirm the group shows **31 fields** and GraphQL name
    `productCalculatorSettings`.
 
 All six tabs use `placement: "left"`, so they render as a vertical sidebar
@@ -76,7 +76,7 @@ snippet before running the seeder.
 | Tab | Fields |
 |---|---|
 | Preise & Einrichtung | `baseCm2Price`, `baseSetupFee`, `minNetPrice` |
-| Mengen & Staffelpreise | `minQuantity`, `maxQuantity`, `hideStaffelpreise`, `isRestrictedQuantities`, `allowedQuantities` |
+| Mengen & Staffelpreise | `minQuantity`, `maxQuantity`, `hideStaffelpreise`, `priceTiers`, `isRestrictedQuantities`, `allowedQuantities` |
 | Größen & Presets | `isPresetOnly`, `minWidth`, `minHeight`, `maxWidth`, `maxHeight`, `presets` |
 | Material & Inhalte | `materials`, `specifications` |
 | Produkttyp | `isFixedDesign`, `hasGrommetsOption` |
@@ -84,6 +84,36 @@ snippet before running the seeder.
 
 Every field has `show_in_graphql: 1`; the group has
 `graphql_field_name: productCalculatorSettings`.
+
+## Quantity tiers and materials
+
+`priceTiers` and `materials` accept either JSON or a plain one-line-per-row
+format. The client can paste readable lines directly into the textarea.
+
+**Staffelpreise / priceTiers** - `from-to | discount percent`:
+
+```text
+1-9 | 0
+10-19 | 5
+20-49 | 10
+50-999 | 15
+```
+
+The discount is a percentage (`10` = 10% off). The tier is chosen by its `from`
+value; the `to` value documents the range. Leave the field empty to keep the
+legacy hardcoded ladder unchanged (`50` = 5%, `100` = 15%, `250` = 38%,
+`500` = 55%).
+
+**Materialliste / materials** - `name | description | factor`:
+
+```text
+Vinyl Weißmatt | Sehr haltbar | 1.0
+Vinyl Hochglanz | Glänzend | 1.15
+```
+
+`factor 1.0` is the base price. JSON is still accepted for both fields, so data
+imported before this change keeps working. Empty fields fall back to the
+hardcoded data in `src/app/products/[slug]/page.tsx`.
 
 ## Visibility rules
 
