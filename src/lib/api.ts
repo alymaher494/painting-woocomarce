@@ -197,13 +197,31 @@ const PRODUCT_SECTION_FIELDS = `
   }
 `;
 
-function getProductBySlugQuery({ includeAcf, includeSections }: { includeAcf: boolean; includeSections: boolean }) {
+// Optional client-editable quantity tiers. Kept separate for the same reason:
+// a site that has not imported the new ACF field must keep working without
+// losing the rest of the calculator settings.
+const PRODUCT_PRICE_TIER_FIELDS = `
+  productCalculatorSettings {
+    priceTiers
+  }
+`;
+
+function getProductBySlugQuery({
+  includeAcf,
+  includeSections,
+  includePriceTiers,
+}: {
+  includeAcf: boolean;
+  includeSections: boolean;
+  includePriceTiers: boolean;
+}) {
   return `
     query GetProductBySlug($slug: ID!) {
       product(id: $slug, idType: SLUG) {
         ${PRODUCT_FIELDS}
         ${includeAcf ? PRODUCT_CALCULATOR_FIELDS : ""}
         ${includeAcf && includeSections ? PRODUCT_SECTION_FIELDS : ""}
+        ${includeAcf && includePriceTiers ? PRODUCT_PRICE_TIER_FIELDS : ""}
       }
     }
   `;
@@ -211,17 +229,40 @@ function getProductBySlugQuery({ includeAcf, includeSections }: { includeAcf: bo
 
 // 6. Fetch single WooCommerce Product by slug with metadata and ACF settings
 export async function getWooProductBySlug(slug: string) {
-  const data = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: true }), {
-    variables: { slug },
-  });
+  const data = await fetchAPI(
+    getProductBySlugQuery({ includeAcf: true, includeSections: true, includePriceTiers: true }),
+    {
+      variables: { slug },
+    }
+  );
   if (data?.product) {
     return data.product;
   }
 
+  // The client-editable price tiers may not be registered yet.
+  const tierData = await fetchAPI(
+    getProductBySlugQuery({ includeAcf: true, includeSections: true, includePriceTiers: false }),
+    {
+      variables: { slug },
+    }
+  );
+  if (tierData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] priceTiers is missing for "${slug}". ` +
+          "Falling back to the legacy hardcoded quantity tiers. Add the priceTiers field in ACF and clear the WPGraphQL schema cache."
+      );
+    }
+    return tierData.product;
+  }
+
   // The section visibility fields may not be registered yet.
-  const acfData = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: false }), {
-    variables: { slug },
-  });
+  const acfData = await fetchAPI(
+    getProductBySlugQuery({ includeAcf: true, includeSections: false, includePriceTiers: false }),
+    {
+      variables: { slug },
+    }
+  );
   if (acfData?.product) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
@@ -235,9 +276,12 @@ export async function getWooProductBySlug(slug: string) {
   // Retry without the ACF field group. If the "WPGraphQL for ACF" field group
   // is not registered yet, the whole query would fail and every product page
   // would silently fall back to hardcoded data.
-  const legacyData = await fetchAPI(getProductBySlugQuery({ includeAcf: false, includeSections: false }), {
-    variables: { slug },
-  });
+  const legacyData = await fetchAPI(
+    getProductBySlugQuery({ includeAcf: false, includeSections: false, includePriceTiers: false }),
+    {
+      variables: { slug },
+    }
+  );
   if (legacyData?.product) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
