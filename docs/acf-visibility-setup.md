@@ -93,10 +93,11 @@ snippet before running the seeder.
 Every field has `show_in_graphql: 1`; the group has
 `graphql_field_name: productCalculatorSettings`.
 
-## Quantity tiers and materials
+## Quantity tiers, materials and size presets
 
-`priceTiers` and `materials` accept either JSON or a plain one-line-per-row
-format. The client can paste readable lines directly into the textarea.
+`priceTiers`, `materials` and `presets` accept either JSON or a plain
+one-line-per-row format. The client can paste readable lines directly into the
+textarea.
 
 **Staffelpreise / priceTiers** - `from-to | discount percent`:
 
@@ -122,6 +123,41 @@ Vinyl Hochglanz | Glänzend | 1.15
 `factor 1.0` is the base price. JSON is still accepted for both fields, so data
 imported before this change keeps working. Empty fields fall back to the
 hardcoded data in `src/app/products/[slug]/page.tsx`.
+
+**Standardgrößen / presets** - `name | description | width | height | price | tier prices`:
+
+```text
+A8 (5,2 × 7,4 cm) | Kompakt / Mini-Sticker | 5.2 | 7.4 | 10.00 | 10:10, 50:15, 100:20
+A7 (7,4 × 10,5 cm) | Taschenformat / Flyer | 7.4 | 10.5 | 12.00 | 10:12, 50:20, 100:27
+```
+
+- `name`, `width` and `height` are required; a row without a name or positive
+  width/height is skipped.
+- `price` is the single-unit fallback price and may be empty or `0`.
+- The last column is optional. It maps quantity to the total gross price for
+  that quantity, e.g. `10:10` means 10 pieces cost 10.00 €. Separate entries
+  with `;` or with a comma that is followed by the next `quantity:price` pair.
+  This is what the restricted-quantity products such as
+  "Aufkleber mit festen Auflagen" use, so the keys must match the quantities in
+  `allowedQuantities`.
+- Do not use `|` inside the name or description, and decimal commas are
+  accepted (`5,2`).
+- Leave the field empty to keep the hardcoded default sizes. JSON is still
+  accepted, so existing preset data keeps working.
+
+## Product descriptions
+
+The storefront reads the WooCommerce product description in this order:
+
+1. `description` - the main "Produktbeschreibung" editor in WP admin.
+2. `shortDescription` - the "Kurzbeschreibung" field, used when the main
+   description is empty.
+3. The hardcoded fallback text in the frontend code.
+
+The single-product page shows the first 240 characters as plain text (HTML
+tags are stripped). The product list and category pages use the same order,
+falling back to their hardcoded German descriptions only when both WP fields
+are empty.
 
 ## Visibility rules
 

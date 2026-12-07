@@ -53,6 +53,8 @@ export async function getWooProducts() {
           databaseId
           name
           slug
+          description
+          shortDescription
           image {
             sourceUrl
           }
@@ -120,6 +122,7 @@ export async function getWooProductsByCategory(categorySlug: string) {
           name
           slug
           description
+          shortDescription
           image {
             sourceUrl
           }
@@ -140,6 +143,7 @@ const PRODUCT_FIELDS = `
   name
   slug
   description
+  shortDescription
   image {
     sourceUrl
   }

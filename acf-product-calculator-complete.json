@@ -359,7 +359,7 @@
         "label": "Standardgrößen-Liste (presets)",
         "name": "presets",
         "type": "textarea",
-        "instructions": "DE: Größen als JSON. Leer lassen für freie Größen.<br>AR: <span dir=\"rtl\">المقاسات بصيغة JSON. اتركه فارغًا للمقاس الحر.</span><br>EN: Sizes as JSON. Leave empty for custom sizes.<br>Beispiel / مثال / Example: [{\"label\":\"A7\",\"desc\":\"Kompakt\",\"w\":7.4,\"h\":10.5,\"price\":8.90}]",
+        "instructions": "DE: Größen als Zeilen: Name | Beschreibung | Breite | Höhe | Preis | Mengenpreise. Mengenpreise optional als 10:10, 50:15. Leer = Standardgrößen.<br>AR: <span dir=\"rtl\">المقاسات كأسطر: الاسم | الوصف | العرض | الارتفاع | السعر | أسعار الكميات. أسعار الكميات اختيارية مثل 10:10, 50:15. اتركه فارغًا للمقاسات الافتراضية.</span><br>EN: Sizes as rows: name | description | width | height | price | tier prices. Tier prices are optional, e.g. 10:10, 50:15. Empty = default sizes.<br>Beispiel / مثال / Example:<br>A8 (5,2 × 7,4 cm) | Kompakt / Mini-Sticker | 5.2 | 7.4 | 10.00 | 10:10, 50:15, 100:20, 200:25, 500:35, 1000:45",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -368,7 +368,7 @@
           "id": ""
         },
         "default_value": "",
-        "placeholder": "[{\"label\":\"Ø 10 cm\",\"desc\":\"Klein\",\"w\":10,\"h\":10,\"price\":5.00}]",
+        "placeholder": "A8 (5,2 × 7,4 cm) | Kompakt / Mini-Sticker | 5.2 | 7.4 | 10.00 | 10:10, 50:15, 100:20\nA7 (7,4 × 10,5 cm) | Taschenformat / Flyer | 7.4 | 10.5 | 12.00 | 10:12, 50:20, 100:27",
         "maxlength": "",
         "rows": 4,
         "new_lines": "",

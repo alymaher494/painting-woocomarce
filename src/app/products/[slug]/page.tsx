@@ -39,12 +39,14 @@ interface ProductInfo {
 }
 
 // ---------------------------------------------------------------------------
-// Quantity tiers (Staffelpreise) + material list parsing.
-// Both accept either JSON or a plain one-line-per-row format, so the client can
+// Quantity tiers (Staffelpreise), materials and size presets parsing.
+// All accept either JSON or a plain one-line-per-row format, so the client can
 // edit them in ACF without touching JSON:
 //   priceTiers:    "10-19 | 5"   (from-to | percent discount)
 //   materials:     "Vinyl Matt | Matte finish | 1.15"   (name | desc | factor)
-// When priceTiers is empty the legacy hardcoded ladder below is used, so
+//   presets:       "A8 (5,2 x 7,4 cm) | Mini | 5.2 | 7.4 | 10 | 10:10, 50:15"
+//                  (name | desc | width | height | price | qty:total prices)
+// When any of them is empty the hardcoded fallback in PRODUCT_DATA is used, so
 // nothing changes on products the client has not configured yet.
 // ---------------------------------------------------------------------------
 type PriceTier = { min: number; max: number; discount: number };
@@ -134,6 +136,87 @@ const parseMaterials = (value: unknown): ProductInfo["materials"] | undefined =>
     })
     .filter((material) => material.name);
   return materials.length ? materials : undefined;
+};
+
+type ProductPreset = NonNullable<ProductInfo["presets"]>[number];
+
+const parsePresetTierPrices = (value: unknown): Record<number, number> | undefined => {
+  if (value === null || value === undefined || value === "") return undefined;
+
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([qty, price]) => [
+        parseInt(qty, 10),
+        Number(String(price).replace(",", ".")),
+      ] as const)
+      .filter(([qty, price]) => qty > 0 && Number.isFinite(price) && price >= 0);
+    return entries.length
+      ? entries.reduce<Record<number, number>>((acc, [qty, price]) => {
+          acc[qty] = price;
+          return acc;
+        }, {})
+      : undefined;
+  }
+
+  // "10:10, 50:15" or "10=10; 50=15". A comma is only treated as a separator
+  // when it is followed by another "quantity:price" pair, so German decimals
+  // such as "10:10,50, 50=15,00" still parse correctly.
+  const text = String(value).trim();
+  if (!text) return undefined;
+  const parts = text.includes(";")
+    ? text.split(";")
+    : text.split(/,(?=\s*\d+\s*[:=])/);
+
+  const entries = parts
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const [qtyRaw, priceRaw] = pair.split(/[:=]/);
+      return [
+        parseInt(String(qtyRaw).replace(/[^\d]/g, ""), 10),
+        parseFloat(String(priceRaw ?? "").replace(",", ".").replace(/[^\d.]/g, "")),
+      ] as const;
+    })
+    .filter(([qty, price]) => qty > 0 && Number.isFinite(price) && price >= 0);
+
+  return entries.length
+    ? entries.reduce<Record<number, number>>((acc, [qty, price]) => {
+        acc[qty] = price;
+        return acc;
+      }, {})
+    : undefined;
+};
+
+const parsePresets = (value: unknown): ProductInfo["presets"] | undefined => {
+  const toNumber = (raw: unknown): number =>
+    parseFloat(String(raw ?? "").replace(",", ".").replace(/[^\d.]/g, ""));
+
+  const presets: ProductPreset[] = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        // name | description | width | height | price | tier prices
+        const price = toNumber(row[4]);
+        return {
+          label: String(row[0] || "").trim(),
+          desc: String(row[1] || "").trim(),
+          w: toNumber(row[2]),
+          h: toNumber(row[3]),
+          price: Number.isFinite(price) ? price : 0,
+          tierPrices: parsePresetTierPrices(row[5]),
+        };
+      }
+      return {
+        label: String(row.label ?? row.name ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? "").trim(),
+        w: Number(row.w ?? row.width ?? 0),
+        h: Number(row.h ?? row.height ?? 0),
+        price: Number(row.price ?? 0) || 0,
+        tierPrices: parsePresetTierPrices(row.tierPrices ?? row.tiers ?? row.tier),
+      };
+    })
+    .filter((preset) => preset.label && preset.w > 0 && preset.h > 0);
+
+  return presets.length ? presets : undefined;
 };
 
 const PRODUCT_DATA: Record<string, ProductInfo> = {
@@ -526,20 +609,6 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           return undefined;
         };
 
-        const parseJsonArray = (value: unknown, label: string): unknown[] | undefined => {
-          if (value === null || value === undefined || value === "") return undefined;
-          if (Array.isArray(value)) return value;
-          if (typeof value === "string") {
-            try {
-              const parsed = JSON.parse(value);
-              return Array.isArray(parsed) ? parsed : undefined;
-            } catch (e) {
-              console.warn(`Failed to parse ${label}:`, e);
-            }
-          }
-          return undefined;
-        };
-
         const parseSpecifications = (value: unknown): string[] | undefined => {
           if (value === null || value === undefined || value === "") return undefined;
           if (Array.isArray(value)) {
@@ -597,7 +666,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
         const mappedProduct: Partial<ProductInfo> = {
           name: wpProduct.name || undefined,
-          description: toPlainText(wpProduct.description),
+          // The main product description is shown first; the short description
+          // is used as a fallback so text entered in either WP field reaches
+          // the storefront.
+          description:
+            toPlainText(wpProduct.description) || toPlainText(wpProduct.shortDescription),
           category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
           image: wpProduct.image?.sourceUrl || undefined,
           baseCm2Price: pickNumber("baseCm2Price"),
@@ -615,7 +688,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           hasGrommetsOption: pickBoolean("hasGrommetsOption"),
           isRestrictedQuantities: pickBoolean("isRestrictedQuantities"),
           allowedQuantities: parseAllowedQuantities(pickRaw("allowedQuantities")),
-          presets: parseJsonArray(pickRaw("presets"), "presets") as ProductInfo["presets"],
+          presets: parsePresets(pickRaw("presets")),
           materials: parseMaterials(pickRaw("materials")),
           priceTiers: parsePriceTiers(pickRaw("priceTiers")),
           specifications: parseSpecifications(pickRaw("specifications")),

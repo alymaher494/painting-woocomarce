@@ -134,8 +134,12 @@ export default function CategoryPage({ params }: CategoryPageProps) {
                     </div>
 
                     <p className="text-xs text-slate-500 leading-relaxed flex-1">
-                      {product.description
-                        ? product.description.replace(/<[^>]*>/g, "").slice(0, 150) + "..."
+                      {product.description || product.shortDescription
+                        ? (product.description || product.shortDescription)
+                            .replace(/<[^>]*>/g, " ")
+                            .replace(/\s+/g, " ")
+                            .trim()
+                            .slice(0, 150) + "..."
                         : "Premium Druckprodukt aus WooCommerce."}
                     </p>
 

@@ -19,6 +19,14 @@ interface Product {
   features: string[];
 }
 
+const toPlainText = (value: unknown): string => {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
 const DEFAULT_PRODUCTS: Product[] = [
   {
     id: "p1",
@@ -117,7 +125,11 @@ export default function ProductsPage() {
             category: catSlug,
             categoryName: catName,
             priceFrom: cleanPrice,
-            description: matchedDefault?.description || "Hochwertiges Druckprodukt mit präziser Konfiguration & Qualitätsprüfung.",
+            description:
+              toPlainText(node.description) ||
+              toPlainText(node.shortDescription) ||
+              matchedDefault?.description ||
+              "Hochwertiges Druckprodukt mit präziser Konfiguration & Qualitätsprüfung.",
             image: node.image?.sourceUrl || matchedDefault?.image || "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80",
             features: matchedDefault?.features || ["CMYK-Farbraum", "Proficheck inklusive", "Expressversand bereit"],
           };
