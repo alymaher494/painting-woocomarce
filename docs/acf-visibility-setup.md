@@ -1,7 +1,7 @@
 # ACF Product Calculator - full import (no manual field creation)
 
 `acf-product-calculator-complete.json` is the single source of truth. It contains
-the whole `Product Calculator Settings` field group (25 data fields + 6 tabs),
+the whole `Product Calculator Settings` field group (26 data fields + 6 tabs),
 including the six section-visibility selects.
 
 Importing it replaces the need to add any field by hand.
@@ -22,7 +22,7 @@ Importing it replaces the need to add any field by hand.
 1. Go to **ACF -> Tools** (in newer ACF: **Field Groups -> Import**).
 2. Choose `acf-product-calculator-complete.json` from the repository root.
 3. Click **Import**, then **Activate** the imported group if it is not active.
-4. Confirm the group shows **31 fields** and GraphQL name
+4. Confirm the group shows **32 fields** and GraphQL name
    `productCalculatorSettings`.
 
 All six tabs use `placement: "left"`, so they render as a vertical sidebar
@@ -86,7 +86,7 @@ snippet before running the seeder.
 | Preise & Einrichtung | `baseCm2Price`, `baseSetupFee`, `minNetPrice` |
 | Mengen & Staffelpreise | `minQuantity`, `maxQuantity`, `hideStaffelpreise`, `priceTiers`, `isRestrictedQuantities`, `allowedQuantities` |
 | Größen & Presets | `isPresetOnly`, `minWidth`, `minHeight`, `maxWidth`, `maxHeight`, `presets` |
-| Material & Inhalte | `materials`, `specifications` |
+| Material & Inhalte | `materials`, `specifications`, `serviceBadges` |
 | Produkttyp | `isFixedDesign`, `hasGrommetsOption` |
 | Sichtbarkeit der Bereiche | `sectionDimensions`, `sectionMaterials`, `sectionQuantity`, `sectionServices`, `sectionShipping`, `sectionUpload` |
 
@@ -144,6 +144,31 @@ A7 (7,4 × 10,5 cm) | Taschenformat / Flyer | 7.4 | 10.5 | 12.00 | 10:12, 50:20,
   accepted (`5,2`).
 - Leave the field empty to keep the hardcoded default sizes. JSON is still
   accepted, so existing preset data keeps working.
+
+**Produkt-Spezifikationen / specifications** - one bullet per line:
+
+```text
+Preise inklusive 19% MwSt.
+Druckfertiges Motiv pro Bestellung
+Für Innen- und Außenbereich geeignet
+Kratz- und UV-beständige Haftfolie
+```
+
+A JSON array of strings is still accepted. The section on the product page is
+called "Produkt-Spezifikationen" as soon as this field has content. Leave it
+empty to show the hardcoded "Druck-Checkliste" instead.
+
+**Service-Badges / serviceBadges** - `title | description`:
+
+```text
+Kostenlose Datenprüfung | Unsere Experten prüfen jede Datei manuell.
+Umweltfreundlich | Lösungsmittelfreie Farben und nachhaltige Folien.
+CNC-Präzision | Modernste Laserschnitt-Technik für filigrane Formen.
+```
+
+These are the three cards below the configurator. They are per product: leave
+the field empty to use the German default texts from the code, or fill it to
+override them. JSON is still accepted.
 
 ## Product descriptions
 

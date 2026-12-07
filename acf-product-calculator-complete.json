@@ -415,7 +415,7 @@
         "label": "Produktspezifikationen (specifications)",
         "name": "specifications",
         "type": "textarea",
-        "instructions": "DE: Eine Angabe pro Zeile.<br>AR: <span dir=\"rtl\">كل مواصفة في سطر مستقل.</span><br>EN: One specification per line.",
+        "instructions": "DE: Eine Angabe pro Zeile. Leer = Standard-Checkliste. JSON wird weiterhin akzeptiert.<br>AR: <span dir=\"rtl\">كل مواصفة في سطر مستقل. اتركه فارغًا لعرض قائمة الفحص الافتراضية. صيغة JSON مقبولة أيضًا.</span><br>EN: One specification per line. Empty = default checklist. JSON is still accepted.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -427,6 +427,26 @@
         "placeholder": "Brillante Farbwiedergabe & UV-Beständigkeit\nGebrauchsfertig geliefert",
         "maxlength": "",
         "rows": 4,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_service_badges",
+        "label": "Service-Badges (serviceBadges)",
+        "name": "serviceBadges",
+        "type": "textarea",
+        "instructions": "DE: Service-Badges als Zeilen: Titel | Beschreibung. Leer = deutsche Standardtexte.<br>AR: <span dir=\"rtl\">شارات الخدمة كأسطر: العنوان | الوصف. اتركه فارغًا للنصوص الألمانية الافتراضية.</span><br>EN: Service badges as rows: title | description. Empty = German default texts.<br>Beispiel / مثال / Example:<br>Kostenlose Datenprüfung | Unsere Experten prüfen jede Datei manuell.<br>Umweltfreundlich | Lösungsmittelfreie Farben und nachhaltige Folien.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "Kostenlose Datenprüfung | Unsere Experten prüfen jede Datei manuell.\nUmweltfreundlich | Lösungsmittelfreie Farben und nachhaltige Folien.\nCNC-Präzision | Modernste Laserschnitt-Technik für filigrane Formen.",
+        "maxlength": "",
+        "rows": 3,
         "new_lines": "",
         "show_in_graphql": 1
       },

@@ -34,6 +34,7 @@ interface ProductInfo {
   minQuantity?: number;
   maxQuantity?: number;
   specifications?: string[];
+  serviceBadges?: { title: string; desc: string }[];
   priceTiers?: { min: number; max: number; discount: number }[];
   sectionVisibility?: Partial<Record<SectionKey, SectionVisibility>>;
 }
@@ -217,6 +218,38 @@ const parsePresets = (value: unknown): ProductInfo["presets"] | undefined => {
     .filter((preset) => preset.label && preset.w > 0 && preset.h > 0);
 
   return presets.length ? presets : undefined;
+};
+
+// German defaults for the three service badges under the configurator. The
+// client can override them per product with the serviceBadges ACF field.
+const DEFAULT_SERVICE_BADGES: { title: string; desc: string }[] = [
+  {
+    title: "Kostenlose Datenprüfung",
+    desc: "Unsere Experten prüfen jede Datei manuell auf perfekte Druckergebnisse vor der Produktion.",
+  },
+  {
+    title: "Umweltfreundlich",
+    desc: "Lösungsmittelfreie Farben und nachhaltig beschaffte Folien für alle Produkte.",
+  },
+  {
+    title: "CNC-Präzision",
+    desc: "Modernste Laserschnitt-Technik für filigrane Formen und scharfe Kanten.",
+  },
+];
+
+const parseServiceBadges = (value: unknown): ProductInfo["serviceBadges"] | undefined => {
+  const badges = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        return { title: String(row[0] || "").trim(), desc: String(row[1] || "").trim() };
+      }
+      return {
+        title: String(row.title ?? row.label ?? row.name ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? row.text ?? "").trim(),
+      };
+    })
+    .filter((badge) => badge.title);
+  return badges.length ? badges : undefined;
 };
 
 const PRODUCT_DATA: Record<string, ProductInfo> = {
@@ -478,6 +511,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     [fallbackProduct, dynamicProduct]
   );
 
+  const serviceBadges =
+    product.serviceBadges && product.serviceBadges.length > 0
+      ? product.serviceBadges
+      : DEFAULT_SERVICE_BADGES;
+
   // Section visibility: an explicit ACF choice wins; "auto" reproduces the
   // historical behaviour so products do not change on deploy until the editor
   // sets a section to "Immer anzeigen" or "Ausblenden".
@@ -692,6 +730,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           materials: parseMaterials(pickRaw("materials")),
           priceTiers: parsePriceTiers(pickRaw("priceTiers")),
           specifications: parseSpecifications(pickRaw("specifications")),
+          serviceBadges: parseServiceBadges(pickRaw("serviceBadges")),
           sectionVisibility: {
             dimensions: parseVisibility(pickRaw("sectionDimensions")),
             materials: parseVisibility(pickRaw("sectionMaterials")),
@@ -1442,24 +1481,15 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       {/* Bottom Service Badges */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">Free File Check</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            Our experts manually review every design to ensure perfect print results before production.
-          </p>
-        </div>
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">Eco-Friendly</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            Using solvent-free inks and sustainably sourced vinyl materials for all products.
-          </p>
-        </div>
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">CNC Precision</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            State-of-the-art laser cutting for intricate shapes and sharp edges.
-          </p>
-        </div>
+        {serviceBadges.map((badge, index) => (
+          <div
+            key={`${badge.title}-${index}`}
+            className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left"
+          >
+            <span className="text-primary text-xs font-bold uppercase tracking-wider block">{badge.title}</span>
+            <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">{badge.desc}</p>
+          </div>
+        ))}
       </div>
 
     </div>

@@ -210,14 +210,25 @@ const PRODUCT_PRICE_TIER_FIELDS = `
   }
 `;
 
+// Optional client-editable service badges (the three cards under the
+// configurator). Kept separate so a site that has not imported the new ACF
+// field still keeps all other calculator settings.
+const PRODUCT_SERVICE_BADGE_FIELDS = `
+  productCalculatorSettings {
+    serviceBadges
+  }
+`;
+
 function getProductBySlugQuery({
   includeAcf,
   includeSections,
   includePriceTiers,
+  includeServiceBadges,
 }: {
   includeAcf: boolean;
   includeSections: boolean;
   includePriceTiers: boolean;
+  includeServiceBadges: boolean;
 }) {
   return `
     query GetProductBySlug($slug: ID!) {
@@ -226,6 +237,7 @@ function getProductBySlugQuery({
         ${includeAcf ? PRODUCT_CALCULATOR_FIELDS : ""}
         ${includeAcf && includeSections ? PRODUCT_SECTION_FIELDS : ""}
         ${includeAcf && includePriceTiers ? PRODUCT_PRICE_TIER_FIELDS : ""}
+        ${includeAcf && includeServiceBadges ? PRODUCT_SERVICE_BADGE_FIELDS : ""}
       }
     }
   `;
@@ -234,7 +246,12 @@ function getProductBySlugQuery({
 // 6. Fetch single WooCommerce Product by slug with metadata and ACF settings
 export async function getWooProductBySlug(slug: string) {
   const data = await fetchAPI(
-    getProductBySlugQuery({ includeAcf: true, includeSections: true, includePriceTiers: true }),
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: true,
+      includeServiceBadges: true,
+    }),
     {
       variables: { slug },
     }
@@ -243,9 +260,36 @@ export async function getWooProductBySlug(slug: string) {
     return data.product;
   }
 
+  // The service badges field may not be registered yet.
+  const badgeData = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: true,
+      includeServiceBadges: false,
+    }),
+    {
+      variables: { slug },
+    }
+  );
+  if (badgeData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] serviceBadges is missing for "${slug}". ` +
+          "Using the German default service badges. Add the serviceBadges field in ACF and clear the WPGraphQL schema cache."
+      );
+    }
+    return badgeData.product;
+  }
+
   // The client-editable price tiers may not be registered yet.
   const tierData = await fetchAPI(
-    getProductBySlugQuery({ includeAcf: true, includeSections: true, includePriceTiers: false }),
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
     {
       variables: { slug },
     }
@@ -262,7 +306,12 @@ export async function getWooProductBySlug(slug: string) {
 
   // The section visibility fields may not be registered yet.
   const acfData = await fetchAPI(
-    getProductBySlugQuery({ includeAcf: true, includeSections: false, includePriceTiers: false }),
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: false,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
     {
       variables: { slug },
     }
@@ -281,7 +330,12 @@ export async function getWooProductBySlug(slug: string) {
   // is not registered yet, the whole query would fail and every product page
   // would silently fall back to hardcoded data.
   const legacyData = await fetchAPI(
-    getProductBySlugQuery({ includeAcf: false, includeSections: false, includePriceTiers: false }),
+    getProductBySlugQuery({
+      includeAcf: false,
+      includeSections: false,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
     {
       variables: { slug },
     }
