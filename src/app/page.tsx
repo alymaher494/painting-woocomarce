@@ -14,9 +14,10 @@ const DEFAULT_HERO_SLIDES = [
 ];
 
 const DEFAULT_CATEGORIES = [
-  { title: "Fine-Art & Fotodruck", slug: "fine-art" },
-  { title: "Plattendruck & Schilder", slug: "platten" },
-  { title: "Werbetechnik & Banner", slug: "werbetechnik" }
+  { title: "Aufkleber", slug: "aufkleber" },
+  { title: "Fertige Aufkleber", slug: "fertige-aufkleber" },
+  { title: "Plattendruck & Schilder", slug: "plattendruck-schilder" },
+  { title: "Poster", slug: "poster" }
 ];
 
 export default function Home() {

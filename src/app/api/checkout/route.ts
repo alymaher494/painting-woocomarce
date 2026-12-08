@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getWordpressBaseUrl } from "@/lib/wordpress";
 
 export async function POST(request: Request) {
   try {
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
     const consumerSecret = process.env.WC_CONSUMER_SECRET || "cs_placeholder_secret";
     
     // WooCommerce REST API endpoint for creating orders
-    const wcApiUrl = "https://gray-rhinoceros-665056.hostingersite.com/wp-json/wc/v3/orders";
+    const wcApiUrl = `${getWordpressBaseUrl()}/wp-json/wc/v3/orders`;
 
     // Format line items for WooCommerce
     // Note: WooCommerce expects product database IDs (e.g. 123) rather than base64 GraphQL hashes.

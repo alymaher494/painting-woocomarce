@@ -13,9 +13,10 @@ export const Header: React.FC = () => {
   const { cart } = useCart();
 
   const [categories, setCategories] = useState<{ name: string; slug: string }[]>([
-    { name: "Fine-Art & Fotodruck", slug: "fine-art" },
-    { name: "Plattendruck & Schilder", slug: "platten" },
-    { name: "Werbetechnik & Planen", slug: "werbetechnik" }
+    { name: "Aufkleber", slug: "aufkleber" },
+    { name: "Fertige Aufkleber", slug: "fertige-aufkleber" },
+    { name: "Plattendruck & Schilder", slug: "plattendruck-schilder" },
+    { name: "Poster", slug: "poster" }
   ]);
 
   useEffect(() => {

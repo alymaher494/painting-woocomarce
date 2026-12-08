@@ -1,28 +1,30 @@
-const API_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL || "https://delighted-mediumspringgreen-bat-67.hostingersite.com/graphql";
+import { postToWordpress } from "@/lib/wordpress";
 
 async function fetchAPI(query: string, { variables }: { variables?: any } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  // In the browser, go through the same-origin proxy so the storefront keeps
+  // working even if the public WordPress URL was baked in incorrectly.
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/graphql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      });
 
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        query,
-        variables,
-      }),
-      next: { revalidate: 60 }, // Cache and revalidate query every 60 seconds
-    });
-
-    const json = await res.json();
-    if (json.errors) {
+      const json = await res.json();
+      if (json.errors) {
+        return null;
+      }
+      return json.data;
+    } catch (err) {
+      console.warn("Headless API Fetch Error (WordPress connection bypassed):", err);
       return null;
     }
-    return json.data;
-  } catch (err) {
-    console.warn("Headless API Fetch Error (WordPress connection bypassed):", err);
-    return null;
   }
+
+  // Server components and route handlers always fetch fresh data so a change
+  // saved in WordPress is visible on the storefront immediately.
+  return postToWordpress(query, variables, { revalidate: 0 });
 }
 
 // 1. Fetch ACF Homepage slider settings
@@ -34,13 +36,23 @@ export async function getHomepageSettings() {
           heroTitle
           heroDescription
           heroSlides {
-            mediaItemUrl
+            nodes {
+              mediaItemUrl
+            }
           }
         }
       }
     }
   `);
-  return data?.page?.homepageSettings || null;
+  const settings = data?.page?.homepageSettings;
+  if (!settings) {
+    return null;
+  }
+
+  return {
+    ...settings,
+    heroSlides: settings.heroSlides?.nodes || null,
+  };
 }
 
 // 2. Fetch WooCommerce Products list
@@ -75,7 +87,9 @@ export async function getWooProducts() {
 }
 
 // 3. Fetch WooCommerce Categories list
-export async function getWooCategories() {
+let wooCategoriesCache: { at: number; value: Promise<any[] | null> } | null = null;
+
+async function fetchWooCategories() {
   const data = await fetchAPI(`
     query GetWooCategories {
       productCategories(first: 50) {
@@ -89,6 +103,23 @@ export async function getWooCategories() {
     }
   `);
   return data?.productCategories?.nodes?.filter((c: any) => c.slug !== "uncategorized") || null;
+}
+
+export async function getWooCategories() {
+  // Homepage and header both ask for the categories; in the browser they share
+  // one request for 30 seconds instead of hitting WordPress twice.
+  if (typeof window === "undefined") {
+    return fetchWooCategories();
+  }
+
+  const now = Date.now();
+  if (wooCategoriesCache && now - wooCategoriesCache.at < 30_000) {
+    return wooCategoriesCache.value;
+  }
+
+  const value = fetchWooCategories();
+  wooCategoriesCache = { at: now, value };
+  return value;
 }
 
 // 4. Fetch single WooCommerce Category by slug

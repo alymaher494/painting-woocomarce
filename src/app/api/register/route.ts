@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getWordpressBaseUrl } from "@/lib/wordpress";
 
 export async function POST(request: Request) {
   try {
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
     const consumerSecret = process.env.WC_CONSUMER_SECRET || "cs_placeholder_secret";
 
     // WooCommerce REST API endpoint for creating customers
-    const wcApiUrl = "https://gray-rhinoceros-665056.hostingersite.com/wp-json/wc/v3/customers";
+    const wcApiUrl = `${getWordpressBaseUrl()}/wp-json/wc/v3/customers`;
 
     // Split name into first/last
     const nameParts = name.trim().split(" ");
