@@ -1,28 +1,30 @@
-const API_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL || "https://delighted-mediumspringgreen-bat-67.hostingersite.com/graphql";
+import { postToWordpress } from "@/lib/wordpress";
 
 async function fetchAPI(query: string, { variables }: { variables?: any } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  // In the browser, go through the same-origin proxy so the storefront keeps
+  // working even if the public WordPress URL was baked in incorrectly.
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/graphql", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      });
 
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        query,
-        variables,
-      }),
-      next: { revalidate: 60 }, // Cache and revalidate query every 60 seconds
-    });
-
-    const json = await res.json();
-    if (json.errors) {
+      const json = await res.json();
+      if (json.errors) {
+        return null;
+      }
+      return json.data;
+    } catch (err) {
+      console.warn("Headless API Fetch Error (WordPress connection bypassed):", err);
       return null;
     }
-    return json.data;
-  } catch (err) {
-    console.warn("Headless API Fetch Error (WordPress connection bypassed):", err);
-    return null;
   }
+
+  // Server components and route handlers always fetch fresh data so a change
+  // saved in WordPress is visible on the storefront immediately.
+  return postToWordpress(query, variables, { revalidate: 0 });
 }
 
 // 1. Fetch ACF Homepage slider settings
@@ -34,13 +36,23 @@ export async function getHomepageSettings() {
           heroTitle
           heroDescription
           heroSlides {
-            mediaItemUrl
+            nodes {
+              mediaItemUrl
+            }
           }
         }
       }
     }
   `);
-  return data?.page?.homepageSettings || null;
+  const settings = data?.page?.homepageSettings;
+  if (!settings) {
+    return null;
+  }
+
+  return {
+    ...settings,
+    heroSlides: settings.heroSlides?.nodes || null,
+  };
 }
 
 // 2. Fetch WooCommerce Products list
@@ -53,6 +65,8 @@ export async function getWooProducts() {
           databaseId
           name
           slug
+          description
+          shortDescription
           image {
             sourceUrl
           }
@@ -73,7 +87,9 @@ export async function getWooProducts() {
 }
 
 // 3. Fetch WooCommerce Categories list
-export async function getWooCategories() {
+let wooCategoriesCache: { at: number; value: Promise<any[] | null> } | null = null;
+
+async function fetchWooCategories() {
   const data = await fetchAPI(`
     query GetWooCategories {
       productCategories(first: 50) {
@@ -87,6 +103,23 @@ export async function getWooCategories() {
     }
   `);
   return data?.productCategories?.nodes?.filter((c: any) => c.slug !== "uncategorized") || null;
+}
+
+export async function getWooCategories() {
+  // Homepage and header both ask for the categories; in the browser they share
+  // one request for 30 seconds instead of hitting WordPress twice.
+  if (typeof window === "undefined") {
+    return fetchWooCategories();
+  }
+
+  const now = Date.now();
+  if (wooCategoriesCache && now - wooCategoriesCache.at < 30_000) {
+    return wooCategoriesCache.value;
+  }
+
+  const value = fetchWooCategories();
+  wooCategoriesCache = { at: now, value };
+  return value;
 }
 
 // 4. Fetch single WooCommerce Category by slug
@@ -120,6 +153,7 @@ export async function getWooProductsByCategory(categorySlug: string) {
           name
           slug
           description
+          shortDescription
           image {
             sourceUrl
           }
@@ -140,6 +174,7 @@ const PRODUCT_FIELDS = `
   name
   slug
   description
+  shortDescription
   image {
     sourceUrl
   }
@@ -197,13 +232,43 @@ const PRODUCT_SECTION_FIELDS = `
   }
 `;
 
-function getProductBySlugQuery({ includeAcf, includeSections }: { includeAcf: boolean; includeSections: boolean }) {
+// Optional client-editable quantity tiers. Kept separate for the same reason:
+// a site that has not imported the new ACF field must keep working without
+// losing the rest of the calculator settings.
+const PRODUCT_PRICE_TIER_FIELDS = `
+  productCalculatorSettings {
+    priceTiers
+  }
+`;
+
+// Optional client-editable service badges (the three cards under the
+// configurator). Kept separate so a site that has not imported the new ACF
+// field still keeps all other calculator settings.
+const PRODUCT_SERVICE_BADGE_FIELDS = `
+  productCalculatorSettings {
+    serviceBadges
+  }
+`;
+
+function getProductBySlugQuery({
+  includeAcf,
+  includeSections,
+  includePriceTiers,
+  includeServiceBadges,
+}: {
+  includeAcf: boolean;
+  includeSections: boolean;
+  includePriceTiers: boolean;
+  includeServiceBadges: boolean;
+}) {
   return `
     query GetProductBySlug($slug: ID!) {
       product(id: $slug, idType: SLUG) {
         ${PRODUCT_FIELDS}
         ${includeAcf ? PRODUCT_CALCULATOR_FIELDS : ""}
         ${includeAcf && includeSections ? PRODUCT_SECTION_FIELDS : ""}
+        ${includeAcf && includePriceTiers ? PRODUCT_PRICE_TIER_FIELDS : ""}
+        ${includeAcf && includeServiceBadges ? PRODUCT_SERVICE_BADGE_FIELDS : ""}
       }
     }
   `;
@@ -211,17 +276,77 @@ function getProductBySlugQuery({ includeAcf, includeSections }: { includeAcf: bo
 
 // 6. Fetch single WooCommerce Product by slug with metadata and ACF settings
 export async function getWooProductBySlug(slug: string) {
-  const data = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: true }), {
-    variables: { slug },
-  });
+  const data = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: true,
+      includeServiceBadges: true,
+    }),
+    {
+      variables: { slug },
+    }
+  );
   if (data?.product) {
     return data.product;
   }
 
+  // The service badges field may not be registered yet.
+  const badgeData = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: true,
+      includeServiceBadges: false,
+    }),
+    {
+      variables: { slug },
+    }
+  );
+  if (badgeData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] serviceBadges is missing for "${slug}". ` +
+          "Using the German default service badges. Add the serviceBadges field in ACF and clear the WPGraphQL schema cache."
+      );
+    }
+    return badgeData.product;
+  }
+
+  // The client-editable price tiers may not be registered yet.
+  const tierData = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: true,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
+    {
+      variables: { slug },
+    }
+  );
+  if (tierData?.product) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[product-configurator] priceTiers is missing for "${slug}". ` +
+          "Falling back to the legacy hardcoded quantity tiers. Add the priceTiers field in ACF and clear the WPGraphQL schema cache."
+      );
+    }
+    return tierData.product;
+  }
+
   // The section visibility fields may not be registered yet.
-  const acfData = await fetchAPI(getProductBySlugQuery({ includeAcf: true, includeSections: false }), {
-    variables: { slug },
-  });
+  const acfData = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: true,
+      includeSections: false,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
+    {
+      variables: { slug },
+    }
+  );
   if (acfData?.product) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
@@ -235,9 +360,17 @@ export async function getWooProductBySlug(slug: string) {
   // Retry without the ACF field group. If the "WPGraphQL for ACF" field group
   // is not registered yet, the whole query would fail and every product page
   // would silently fall back to hardcoded data.
-  const legacyData = await fetchAPI(getProductBySlugQuery({ includeAcf: false, includeSections: false }), {
-    variables: { slug },
-  });
+  const legacyData = await fetchAPI(
+    getProductBySlugQuery({
+      includeAcf: false,
+      includeSections: false,
+      includePriceTiers: false,
+      includeServiceBadges: false,
+    }),
+    {
+      variables: { slug },
+    }
+  );
   if (legacyData?.product) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(

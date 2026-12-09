@@ -24,7 +24,7 @@
         "label": "Grundpreis pro cm² (baseCm2Price)",
         "name": "baseCm2Price",
         "type": "number",
-        "instructions": "DE: Preis pro Quadratzentimeter. Beispiel: 0.0035\nAR: السعر لكل سنتيمتر مربع. مثال: 0.0035\nEN: Price per square centimetre. Example: 0.0035",
+        "instructions": "DE: Preis pro Quadratzentimeter. Beispiel: 0.0035<br>AR: <span dir=\"rtl\">السعر لكل سنتيمتر مربع. مثال: 0.0035</span><br>EN: Price per square centimetre. Example: 0.0035",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -46,7 +46,7 @@
         "label": "Grundeinrichtungsgebühr (baseSetupFee)",
         "name": "baseSetupFee",
         "type": "number",
-        "instructions": "DE: Feste Einrichtungsgebühr. Beispiel: 4.50\nAR: رسوم التجهيز الثابتة. مثال: 4.50\nEN: Fixed setup fee. Example: 4.50",
+        "instructions": "DE: Feste Einrichtungsgebühr. Beispiel: 4.50<br>AR: <span dir=\"rtl\">رسوم التجهيز الثابتة. مثال: 4.50</span><br>EN: Fixed setup fee. Example: 4.50",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -68,7 +68,7 @@
         "label": "Mindestnettopreis (minNetPrice)",
         "name": "minNetPrice",
         "type": "number",
-        "instructions": "DE: Niedrigster erlaubter Nettopreis. Beispiel: 15.00\nAR: أقل سعر صافي مسموح. مثال: 15.00\nEN: Lowest allowed net price. Example: 15.00",
+        "instructions": "DE: Niedrigster erlaubter Nettopreis. Beispiel: 15.00<br>AR: <span dir=\"rtl\">أقل سعر صافي مسموح. مثال: 15.00</span><br>EN: Lowest allowed net price. Example: 15.00",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -106,7 +106,7 @@
         "label": "Mindestbestellmenge (minQuantity)",
         "name": "minQuantity",
         "type": "number",
-        "instructions": "DE: Kleinste bestellbare Menge. Beispiel: 1\nAR: أقل كمية يمكن طلبها. مثال: 1\nEN: Smallest orderable quantity. Example: 1",
+        "instructions": "DE: Kleinste bestellbare Menge. Beispiel: 1<br>AR: <span dir=\"rtl\">أقل كمية يمكن طلبها. مثال: 1</span><br>EN: Smallest orderable quantity. Example: 1",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -128,7 +128,7 @@
         "label": "Höchstbestellmenge (maxQuantity)",
         "name": "maxQuantity",
         "type": "number",
-        "instructions": "DE: Größte bestellbare Menge. Beispiel: 20\nAR: أقصى كمية يمكن طلبها. مثال: 20\nEN: Largest orderable quantity. Example: 20",
+        "instructions": "DE: Größte bestellbare Menge. Beispiel: 20<br>AR: <span dir=\"rtl\">أقصى كمية يمكن طلبها. مثال: 20</span><br>EN: Largest orderable quantity. Example: 20",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -150,7 +150,7 @@
         "label": "Staffelpreistabelle ausblenden (hideStaffelpreise)",
         "name": "hideStaffelpreise",
         "type": "true_false",
-        "instructions": "DE: Aktivieren = einfache Mengeneingabe statt Staffeltabelle.\nAR: فعّل = خانة كمية بسيطة بدل جدول الشرائح.\nEN: Enable = simple quantity input instead of the bulk table.",
+        "instructions": "DE: Aktivieren = einfache Mengeneingabe statt Staffeltabelle.<br>AR: <span dir=\"rtl\">فعّل = خانة كمية بسيطة بدل جدول الشرائح.</span><br>EN: Enable = simple quantity input instead of the bulk table.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -166,11 +166,31 @@
         "show_in_graphql": 1
       },
       {
+        "key": "field_priceTiers",
+        "label": "Staffelpreise (priceTiers)",
+        "name": "priceTiers",
+        "type": "textarea",
+        "instructions": "DE: Staffelpreise als Zeilen: von-bis | Rabatt in Prozent. Leer = alte Staffel.<br>AR: <span dir=\"rtl\">شرائح الأسعار كأسطر: من-إلى | نسبة الخصم. اتركه فارغًا = الشرائح القديمة.</span><br>EN: Price tiers as rows: from-to | discount percent. Empty = legacy tiers.<br>Beispiel / مثال / Example:<br>1-9 | 0<br>10-19 | 5<br>20-49 | 10<br>50-999 | 15",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "1-9 | 0\n10-19 | 5\n20-49 | 10\n50-999 | 15",
+        "maxlength": "",
+        "rows": 5,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
         "key": "field_isRestrictedQuantities",
         "label": "Mengen einschränken (isRestrictedQuantities)",
         "name": "isRestrictedQuantities",
         "type": "true_false",
-        "instructions": "DE: Aktivieren = nur die unten aufgeführten Mengen erlauben.\nAR: فعّل = السماح بالكميات المدرجة أدناه فقط.\nEN: Enable = allow only the quantities listed below.",
+        "instructions": "DE: Aktivieren = nur die unten aufgeführten Mengen erlauben.<br>AR: <span dir=\"rtl\">فعّل = السماح بالكميات المدرجة أدناه فقط.</span><br>EN: Enable = allow only the quantities listed below.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -190,7 +210,7 @@
         "label": "Erlaubte Mengen (allowedQuantities)",
         "name": "allowedQuantities",
         "type": "text",
-        "instructions": "DE: Komma-getrennte Liste. Beispiel: 10,50,100,200\nAR: قائمة مفصولة بفواصل. مثال: 10,50,100,200\nEN: Comma-separated list. Example: 10,50,100,200",
+        "instructions": "DE: Komma-getrennte Liste. Beispiel: 10,50,100,200<br>AR: <span dir=\"rtl\">قائمة مفصولة بفواصل. مثال: 10,50,100,200</span><br>EN: Comma-separated list. Example: 10,50,100,200",
         "required": 0,
         "conditional_logic": [
           [
@@ -231,7 +251,7 @@
         "label": "Nur Standardgrößen (isPresetOnly)",
         "name": "isPresetOnly",
         "type": "true_false",
-        "instructions": "DE: Aktivieren = freie Maßeingabe ausblenden.\nAR: فعّل = إخفاء إدخال المقاس الحر.\nEN: Enable = hide manual size entry.",
+        "instructions": "DE: Aktivieren = freie Maßeingabe ausblenden.<br>AR: <span dir=\"rtl\">فعّل = إخفاء إدخال المقاس الحر.</span><br>EN: Enable = hide manual size entry.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -251,7 +271,7 @@
         "label": "Mindestbreite in cm (minWidth)",
         "name": "minWidth",
         "type": "number",
-        "instructions": "DE: Nur für freie Größen. Beispiel: 10\nAR: للمقاس الحر فقط. مثال: 10\nEN: For custom sizes only. Example: 10",
+        "instructions": "DE: Nur für freie Größen. Beispiel: 10<br>AR: <span dir=\"rtl\">للمقاس الحر فقط. مثال: 10</span><br>EN: For custom sizes only. Example: 10",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -273,7 +293,7 @@
         "label": "Mindesthöhe in cm (minHeight)",
         "name": "minHeight",
         "type": "number",
-        "instructions": "DE: Nur für freie Größen. Beispiel: 10\nAR: للمقاس الحر فقط. مثال: 10\nEN: For custom sizes only. Example: 10",
+        "instructions": "DE: Nur für freie Größen. Beispiel: 10<br>AR: <span dir=\"rtl\">للمقاس الحر فقط. مثال: 10</span><br>EN: For custom sizes only. Example: 10",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -295,7 +315,7 @@
         "label": "Höchstbreite in cm (maxWidth)",
         "name": "maxWidth",
         "type": "number",
-        "instructions": "DE: Nur für freie Größen. Beispiel: 150\nAR: للمقاس الحر فقط. مثال: 150\nEN: For custom sizes only. Example: 150",
+        "instructions": "DE: Nur für freie Größen. Beispiel: 150<br>AR: <span dir=\"rtl\">للمقاس الحر فقط. مثال: 150</span><br>EN: For custom sizes only. Example: 150",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -317,7 +337,7 @@
         "label": "Höchsthöhe in cm (maxHeight)",
         "name": "maxHeight",
         "type": "number",
-        "instructions": "DE: Nur für freie Größen. Beispiel: 400\nAR: للمقاس الحر فقط. مثال: 400\nEN: For custom sizes only. Example: 400",
+        "instructions": "DE: Nur für freie Größen. Beispiel: 400<br>AR: <span dir=\"rtl\">للمقاس الحر فقط. مثال: 400</span><br>EN: For custom sizes only. Example: 400",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -339,7 +359,7 @@
         "label": "Standardgrößen-Liste (presets)",
         "name": "presets",
         "type": "textarea",
-        "instructions": "DE: Größen als JSON. Leer lassen für freie Größen.\nAR: المقاسات بصيغة JSON. اتركه فارغًا للمقاس الحر.\nEN: Sizes as JSON. Leave empty for custom sizes.\nBeispiel / مثال / Example: [{\"label\":\"A7\",\"desc\":\"Kompakt\",\"w\":7.4,\"h\":10.5,\"price\":8.90}]",
+        "instructions": "DE: Größen als Zeilen: Name | Beschreibung | Breite | Höhe | Preis | Mengenpreise. Mengenpreise optional als 10:10, 50:15. Leer = Standardgrößen.<br>AR: <span dir=\"rtl\">المقاسات كأسطر: الاسم | الوصف | العرض | الارتفاع | السعر | أسعار الكميات. أسعار الكميات اختيارية مثل 10:10, 50:15. اتركه فارغًا للمقاسات الافتراضية.</span><br>EN: Sizes as rows: name | description | width | height | price | tier prices. Tier prices are optional, e.g. 10:10, 50:15. Empty = default sizes.<br>Beispiel / مثال / Example:<br>A8 (5,2 × 7,4 cm) | Kompakt / Mini-Sticker | 5.2 | 7.4 | 10.00 | 10:10, 50:15, 100:20, 200:25, 500:35, 1000:45",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -348,7 +368,7 @@
           "id": ""
         },
         "default_value": "",
-        "placeholder": "[{\"label\":\"Ø 10 cm\",\"desc\":\"Klein\",\"w\":10,\"h\":10,\"price\":5.00}]",
+        "placeholder": "A8 (5,2 × 7,4 cm) | Kompakt / Mini-Sticker | 5.2 | 7.4 | 10.00 | 10:10, 50:15, 100:20\nA7 (7,4 × 10,5 cm) | Taschenformat / Flyer | 7.4 | 10.5 | 12.00 | 10:12, 50:20, 100:27",
         "maxlength": "",
         "rows": 4,
         "new_lines": "",
@@ -375,7 +395,7 @@
         "label": "Materialliste (materials)",
         "name": "materials",
         "type": "textarea",
-        "instructions": "DE: Materialien als JSON. extraFactor 1.0 = Grundpreis.\nAR: المواد بصيغة JSON. المعامل 1.0 = السعر الأساسي.\nEN: Materials as JSON. extraFactor 1.0 = base price.\nBeispiel / مثال / Example: [{\"name\":\"Vinyl Weißmatt\",\"desc\":\"Very durable\",\"extraFactor\":1.0}]",
+        "instructions": "DE: Eine Materialzeile pro Zeile: Name | Beschreibung | Faktor. Faktor 1.0 = Grundpreis. JSON wird weiterhin akzeptiert.<br>AR: <span dir=\"rtl\">كل مادة في سطر: الاسم | الوصف | المعامل. المعامل 1.0 = السعر الأساسي. صيغة JSON مقبولة أيضًا.</span><br>EN: One material per line: name | description | factor. Factor 1.0 = base price. JSON is still accepted.<br>Beispiel / مثال / Example:<br>Vinyl Weißmatt | Sehr haltbar | 1.0<br>Vinyl Hochglanz | Glänzend | 1.15",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -384,7 +404,7 @@
           "id": ""
         },
         "default_value": "",
-        "placeholder": "[{\"name\":\"Premium Haftpapier\",\"desc\":\"Eco-friendly\",\"extraFactor\":1.0}]",
+        "placeholder": "Vinyl Weißmatt | Sehr haltbar | 1.0\nVinyl Hochglanz | Glänzend | 1.15",
         "maxlength": "",
         "rows": 4,
         "new_lines": "",
@@ -395,7 +415,7 @@
         "label": "Produktspezifikationen (specifications)",
         "name": "specifications",
         "type": "textarea",
-        "instructions": "DE: Eine Angabe pro Zeile.\nAR: كل مواصفة في سطر مستقل.\nEN: One specification per line.",
+        "instructions": "DE: Eine Angabe pro Zeile. Leer = Standard-Checkliste. JSON wird weiterhin akzeptiert.<br>AR: <span dir=\"rtl\">كل مواصفة في سطر مستقل. اتركه فارغًا لعرض قائمة الفحص الافتراضية. صيغة JSON مقبولة أيضًا.</span><br>EN: One specification per line. Empty = default checklist. JSON is still accepted.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -407,6 +427,26 @@
         "placeholder": "Brillante Farbwiedergabe & UV-Beständigkeit\nGebrauchsfertig geliefert",
         "maxlength": "",
         "rows": 4,
+        "new_lines": "",
+        "show_in_graphql": 1
+      },
+      {
+        "key": "field_service_badges",
+        "label": "Service-Badges (serviceBadges)",
+        "name": "serviceBadges",
+        "type": "textarea",
+        "instructions": "DE: Service-Badges als Zeilen: Titel | Beschreibung. Leer = deutsche Standardtexte.<br>AR: <span dir=\"rtl\">شارات الخدمة كأسطر: العنوان | الوصف. اتركه فارغًا للنصوص الألمانية الافتراضية.</span><br>EN: Service badges as rows: title | description. Empty = German default texts.<br>Beispiel / مثال / Example:<br>Kostenlose Datenprüfung | Unsere Experten prüfen jede Datei manuell.<br>Umweltfreundlich | Lösungsmittelfreie Farben und nachhaltige Folien.",
+        "required": 0,
+        "conditional_logic": 0,
+        "wrapper": {
+          "width": "100",
+          "class": "",
+          "id": ""
+        },
+        "default_value": "",
+        "placeholder": "Kostenlose Datenprüfung | Unsere Experten prüfen jede Datei manuell.\nUmweltfreundlich | Lösungsmittelfreie Farben und nachhaltige Folien.\nCNC-Präzision | Modernste Laserschnitt-Technik für filigrane Formen.",
+        "maxlength": "",
+        "rows": 3,
         "new_lines": "",
         "show_in_graphql": 1
       },
@@ -431,7 +471,7 @@
         "label": "Fertigdesign / kein Upload (isFixedDesign)",
         "name": "isFixedDesign",
         "type": "true_false",
-        "instructions": "DE: Für fertige Produkte ohne Datei-Upload.\nAR: للمنتجات الجاهزة التي لا تحتاج رفع ملف.\nEN: For ready-made products without file upload.",
+        "instructions": "DE: Für fertige Produkte ohne Datei-Upload.<br>AR: <span dir=\"rtl\">للمنتجات الجاهزة التي لا تحتاج رفع ملف.</span><br>EN: For ready-made products without file upload.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -451,7 +491,7 @@
         "label": "Ösen-Option (hasGrommetsOption)",
         "name": "hasGrommetsOption",
         "type": "true_false",
-        "instructions": "DE: Zusätzliche Metallösen anbieten (+5,00 € pro Stück).\nAR: إظهار خيار الحلقات المعدنية (+5,00 يورو للقطعة).\nEN: Show the eyelets option (+€5.00 per piece).",
+        "instructions": "DE: Zusätzliche Metallösen anbieten (+5,00 € pro Stück).<br>AR: <span dir=\"rtl\">إظهار خيار الحلقات المعدنية (+5,00 يورو للقطعة).</span><br>EN: Show the eyelets option (+€5.00 per piece).",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -487,7 +527,7 @@
         "label": "1. Maße anzeigen (sectionDimensions)",
         "name": "sectionDimensions",
         "type": "select",
-        "instructions": "DE: Automatisch = immer sichtbar.\nAR: Automatisch = ظاهر دائمًا.\nEN: Automatic = always visible.",
+        "instructions": "DE: Automatisch = immer sichtbar.<br>AR: <span dir=\"rtl\">Automatisch = ظاهر دائمًا.</span><br>EN: Automatic = always visible.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -512,7 +552,7 @@
         "label": "2. Material anzeigen (sectionMaterials)",
         "name": "sectionMaterials",
         "type": "select",
-        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.\nAR: Automatisch = يظهر فقط للمنتجات غير الجاهزة.\nEN: Automatic = only for products that are not fixed designs.",
+        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.<br>AR: <span dir=\"rtl\">Automatisch = يظهر فقط للمنتجات غير الجاهزة.</span><br>EN: Automatic = only for products that are not fixed designs.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -537,7 +577,7 @@
         "label": "3. Menge anzeigen (sectionQuantity)",
         "name": "sectionQuantity",
         "type": "select",
-        "instructions": "DE: Automatisch = immer sichtbar.\nAR: Automatisch = ظاهر دائمًا.\nEN: Automatic = always visible.",
+        "instructions": "DE: Automatisch = immer sichtbar.<br>AR: <span dir=\"rtl\">Automatisch = ظاهر دائمًا.</span><br>EN: Automatic = always visible.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -562,7 +602,7 @@
         "label": "4. Zusatzleistungen anzeigen (sectionServices)",
         "name": "sectionServices",
         "type": "select",
-        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.\nAR: Automatisch = يظهر فقط للمنتجات غير الجاهزة.\nEN: Automatic = only for products that are not fixed designs.",
+        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.<br>AR: <span dir=\"rtl\">Automatisch = يظهر فقط للمنتجات غير الجاهزة.</span><br>EN: Automatic = only for products that are not fixed designs.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -587,7 +627,7 @@
         "label": "5. Versandoptionen anzeigen (sectionShipping)",
         "name": "sectionShipping",
         "type": "select",
-        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.\nAR: Automatisch = يظهر فقط للمنتجات غير الجاهزة.\nEN: Automatic = only for products that are not fixed designs.",
+        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign.<br>AR: <span dir=\"rtl\">Automatisch = يظهر فقط للمنتجات غير الجاهزة.</span><br>EN: Automatic = only for products that are not fixed designs.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {
@@ -612,7 +652,7 @@
         "label": "6. Datei-Upload anzeigen (sectionUpload)",
         "name": "sectionUpload",
         "type": "select",
-        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign. Ausblenden = keine Datei erforderlich.\nAR: Automatisch = يظهر فقط للمنتجات غير الجاهزة. Ausblenden = لا يُطلب ملف.\nEN: Automatic = only for non-fixed products. Hide = no file required.",
+        "instructions": "DE: Automatisch = nur bei Produkten ohne Fertigdesign. Ausblenden = keine Datei erforderlich.<br>AR: <span dir=\"rtl\">Automatisch = يظهر فقط للمنتجات غير الجاهزة. Ausblenden = لا يُطلب ملف.</span><br>EN: Automatic = only for non-fixed products. Hide = no file required.",
         "required": 0,
         "conditional_logic": 0,
         "wrapper": {

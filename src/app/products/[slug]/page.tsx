@@ -34,8 +34,223 @@ interface ProductInfo {
   minQuantity?: number;
   maxQuantity?: number;
   specifications?: string[];
+  serviceBadges?: { title: string; desc: string }[];
+  priceTiers?: { min: number; max: number; discount: number }[];
   sectionVisibility?: Partial<Record<SectionKey, SectionVisibility>>;
 }
+
+// ---------------------------------------------------------------------------
+// Quantity tiers (Staffelpreise), materials and size presets parsing.
+// All accept either JSON or a plain one-line-per-row format, so the client can
+// edit them in ACF without touching JSON:
+//   priceTiers:    "10-19 | 5"   (from-to | percent discount)
+//   materials:     "Vinyl Matt | Matte finish | 1.15"   (name | desc | factor)
+//   presets:       "A8 (5,2 x 7,4 cm) | Mini | 5.2 | 7.4 | 10 | 10:10, 50:15"
+//                  (name | desc | width | height | price | qty:total prices)
+// When any of them is empty the hardcoded fallback in PRODUCT_DATA is used, so
+// nothing changes on products the client has not configured yet.
+// ---------------------------------------------------------------------------
+type PriceTier = { min: number; max: number; discount: number };
+
+const LEGACY_TIER_DISCOUNT = (qty: number): number => {
+  if (qty >= 500) return 0.45;
+  if (qty >= 250) return 0.62;
+  if (qty >= 100) return 0.85;
+  if (qty >= 50) return 0.95;
+  return 1.0;
+};
+
+const splitRows = (value: unknown): any[] => {
+  if (value === null || value === undefined || value === "") return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // not JSON, fall through to the line format
+    }
+  }
+  return trimmed
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.split("|").map((part) => part.trim()));
+};
+
+const parsePriceTiers = (value: unknown): PriceTier[] | undefined => {
+  const tiers = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        const nums = String(row[0] || "").match(/\d+/g) || [];
+        return {
+          min: parseInt(nums[0] || "0", 10),
+          max: nums[1] ? parseInt(nums[1], 10) : 999999,
+          discount: parseFloat(String(row[1] || "0").replace(",", ".").replace(/[^\d.]/g, "")) || 0,
+        };
+      }
+      const min = Number(row.min ?? row.from ?? 0);
+      const max = Number(row.max ?? row.to ?? 0) || 999999;
+      const discount = Number(row.discount ?? row.percent ?? row.rabatt ?? 0);
+      return { min, max, discount };
+    })
+    .filter((t) => Number.isFinite(t.min) && t.min > 0)
+    .sort((a, b) => a.min - b.min);
+  return tiers.length ? tiers : undefined;
+};
+
+const tierDiscountFactor = (qty: number, tiers?: PriceTier[]): number => {
+  if (!tiers || !tiers.length) return LEGACY_TIER_DISCOUNT(qty);
+  if (qty < tiers[0].min) return 1.0; // below the first tier: no discount
+  let chosen = tiers[0];
+  for (const tier of tiers) if (qty >= tier.min) chosen = tier;
+  const percent = Math.max(0, Math.min(100, chosen.discount));
+  return 1 - percent / 100;
+};
+
+const tierRowQuantities = (tiers?: PriceTier[], minQuantity?: number): number[] => {
+  if (!tiers || !tiers.length) return [50, 100, 250, 500];
+  const rows = tiers.map((tier) => tier.min);
+  const lowest = minQuantity && minQuantity > 0 ? minQuantity : 1;
+  if (lowest < rows[0]) rows.unshift(lowest);
+  return rows;
+};
+
+const parseMaterials = (value: unknown): ProductInfo["materials"] | undefined => {
+  const materials = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        return {
+          name: String(row[0] || "").trim(),
+          desc: String(row[1] || "").trim(),
+          extraFactor: parseFloat(String(row[2] || "1").replace(",", ".")) || 1,
+        };
+      }
+      return {
+        name: String(row.name ?? row.label ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? "").trim(),
+        extraFactor: Number(row.extraFactor ?? row.factor ?? 1) || 1,
+      };
+    })
+    .filter((material) => material.name);
+  return materials.length ? materials : undefined;
+};
+
+type ProductPreset = NonNullable<ProductInfo["presets"]>[number];
+
+const parsePresetTierPrices = (value: unknown): Record<number, number> | undefined => {
+  if (value === null || value === undefined || value === "") return undefined;
+
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([qty, price]) => [
+        parseInt(qty, 10),
+        Number(String(price).replace(",", ".")),
+      ] as const)
+      .filter(([qty, price]) => qty > 0 && Number.isFinite(price) && price >= 0);
+    return entries.length
+      ? entries.reduce<Record<number, number>>((acc, [qty, price]) => {
+          acc[qty] = price;
+          return acc;
+        }, {})
+      : undefined;
+  }
+
+  // "10:10, 50:15" or "10=10; 50=15". A comma is only treated as a separator
+  // when it is followed by another "quantity:price" pair, so German decimals
+  // such as "10:10,50, 50=15,00" still parse correctly.
+  const text = String(value).trim();
+  if (!text) return undefined;
+  const parts = text.includes(";")
+    ? text.split(";")
+    : text.split(/,(?=\s*\d+\s*[:=])/);
+
+  const entries = parts
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const [qtyRaw, priceRaw] = pair.split(/[:=]/);
+      return [
+        parseInt(String(qtyRaw).replace(/[^\d]/g, ""), 10),
+        parseFloat(String(priceRaw ?? "").replace(",", ".").replace(/[^\d.]/g, "")),
+      ] as const;
+    })
+    .filter(([qty, price]) => qty > 0 && Number.isFinite(price) && price >= 0);
+
+  return entries.length
+    ? entries.reduce<Record<number, number>>((acc, [qty, price]) => {
+        acc[qty] = price;
+        return acc;
+      }, {})
+    : undefined;
+};
+
+const parsePresets = (value: unknown): ProductInfo["presets"] | undefined => {
+  const toNumber = (raw: unknown): number =>
+    parseFloat(String(raw ?? "").replace(",", ".").replace(/[^\d.]/g, ""));
+
+  const presets: ProductPreset[] = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        // name | description | width | height | price | tier prices
+        const price = toNumber(row[4]);
+        return {
+          label: String(row[0] || "").trim(),
+          desc: String(row[1] || "").trim(),
+          w: toNumber(row[2]),
+          h: toNumber(row[3]),
+          price: Number.isFinite(price) ? price : 0,
+          tierPrices: parsePresetTierPrices(row[5]),
+        };
+      }
+      return {
+        label: String(row.label ?? row.name ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? "").trim(),
+        w: Number(row.w ?? row.width ?? 0),
+        h: Number(row.h ?? row.height ?? 0),
+        price: Number(row.price ?? 0) || 0,
+        tierPrices: parsePresetTierPrices(row.tierPrices ?? row.tiers ?? row.tier),
+      };
+    })
+    .filter((preset) => preset.label && preset.w > 0 && preset.h > 0);
+
+  return presets.length ? presets : undefined;
+};
+
+// German defaults for the three service badges under the configurator. The
+// client can override them per product with the serviceBadges ACF field.
+const DEFAULT_SERVICE_BADGES: { title: string; desc: string }[] = [
+  {
+    title: "Kostenlose Datenprüfung",
+    desc: "Unsere Experten prüfen jede Datei manuell auf perfekte Druckergebnisse vor der Produktion.",
+  },
+  {
+    title: "Umweltfreundlich",
+    desc: "Lösungsmittelfreie Farben und nachhaltig beschaffte Folien für alle Produkte.",
+  },
+  {
+    title: "CNC-Präzision",
+    desc: "Modernste Laserschnitt-Technik für filigrane Formen und scharfe Kanten.",
+  },
+];
+
+const parseServiceBadges = (value: unknown): ProductInfo["serviceBadges"] | undefined => {
+  const badges = splitRows(value)
+    .map((row) => {
+      if (Array.isArray(row)) {
+        return { title: String(row[0] || "").trim(), desc: String(row[1] || "").trim() };
+      }
+      return {
+        title: String(row.title ?? row.label ?? row.name ?? "").trim(),
+        desc: String(row.desc ?? row.description ?? row.text ?? "").trim(),
+      };
+    })
+    .filter((badge) => badge.title);
+  return badges.length ? badges : undefined;
+};
 
 const PRODUCT_DATA: Record<string, ProductInfo> = {
   "fertige-aufkleber": {
@@ -296,6 +511,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     [fallbackProduct, dynamicProduct]
   );
 
+  const serviceBadges =
+    product.serviceBadges && product.serviceBadges.length > 0
+      ? product.serviceBadges
+      : DEFAULT_SERVICE_BADGES;
+
   // Section visibility: an explicit ACF choice wins; "auto" reproduces the
   // historical behaviour so products do not change on deploy until the editor
   // sets a section to "Immer anzeigen" or "Ausblenden".
@@ -427,20 +647,6 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           return undefined;
         };
 
-        const parseJsonArray = (value: unknown, label: string): unknown[] | undefined => {
-          if (value === null || value === undefined || value === "") return undefined;
-          if (Array.isArray(value)) return value;
-          if (typeof value === "string") {
-            try {
-              const parsed = JSON.parse(value);
-              return Array.isArray(parsed) ? parsed : undefined;
-            } catch (e) {
-              console.warn(`Failed to parse ${label}:`, e);
-            }
-          }
-          return undefined;
-        };
-
         const parseSpecifications = (value: unknown): string[] | undefined => {
           if (value === null || value === undefined || value === "") return undefined;
           if (Array.isArray(value)) {
@@ -498,7 +704,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
         const mappedProduct: Partial<ProductInfo> = {
           name: wpProduct.name || undefined,
-          description: toPlainText(wpProduct.description),
+          // The main product description is shown first; the short description
+          // is used as a fallback so text entered in either WP field reaches
+          // the storefront.
+          description:
+            toPlainText(wpProduct.description) || toPlainText(wpProduct.shortDescription),
           category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
           image: wpProduct.image?.sourceUrl || undefined,
           baseCm2Price: pickNumber("baseCm2Price"),
@@ -516,9 +726,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           hasGrommetsOption: pickBoolean("hasGrommetsOption"),
           isRestrictedQuantities: pickBoolean("isRestrictedQuantities"),
           allowedQuantities: parseAllowedQuantities(pickRaw("allowedQuantities")),
-          presets: parseJsonArray(pickRaw("presets"), "presets") as ProductInfo["presets"],
-          materials: parseJsonArray(pickRaw("materials"), "materials") as ProductInfo["materials"],
+          presets: parsePresets(pickRaw("presets")),
+          materials: parseMaterials(pickRaw("materials")),
+          priceTiers: parsePriceTiers(pickRaw("priceTiers")),
           specifications: parseSpecifications(pickRaw("specifications")),
+          serviceBadges: parseServiceBadges(pickRaw("serviceBadges")),
           sectionVisibility: {
             dimensions: parseVisibility(pickRaw("sectionDimensions")),
             materials: parseVisibility(pickRaw("sectionMaterials")),
@@ -612,7 +824,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       // Bulk discount tiers based on quantity
       let bulkDiscountFactor = 1.0;
-      if (product.isFixedDesign || (product.maxQuantity && product.maxQuantity <= 20)) {
+      if (product.priceTiers && product.priceTiers.length) {
+        // Client-defined tiers from ACF (priceTiers) always win.
+        bulkDiscountFactor = tierDiscountFactor(quantity, product.priceTiers);
+      } else if (product.isFixedDesign || (product.maxQuantity && product.maxQuantity <= 20)) {
         // 10% discount for each unit increase above 1 (e.g. 1 unit = 0% off, 2 units = 10% off, 3 units = 20% off... up to 50% max)
         const discountStep = 0.10;
         const totalDiscount = Math.min(0.50, (quantity - 1) * discountStep);
@@ -743,11 +958,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       rawPrintCost = area * product.baseCm2Price * materialFactor;
     }
     
-    let discount = 1.0;
-    if (tierQty >= 500) discount = 0.45;
-    else if (tierQty >= 250) discount = 0.62;
-    else if (tierQty >= 100) discount = 0.85;
-    else if (tierQty >= 50) discount = 0.95;
+    const discount = tierDiscountFactor(tierQty, product.priceTiers);
 
     const baseSetup = product.baseSetupFee;
     const netSingle = (rawPrintCost * discount) + baseSetup;
@@ -1017,7 +1228,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                         <tbody className="divide-y divide-[#e7e8e9]">
                           {(product.isRestrictedQuantities && product.allowedQuantities
                             ? product.allowedQuantities
-                            : [50, 100, 250, 500]
+                            : tierRowQuantities(product.priceTiers, product.minQuantity || 1)
                           ).map((tierQty) => {
                             const prices = getTierPrice(tierQty);
                             return (
@@ -1270,24 +1481,15 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
       {/* Bottom Service Badges */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">Free File Check</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            Our experts manually review every design to ensure perfect print results before production.
-          </p>
-        </div>
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">Eco-Friendly</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            Using solvent-free inks and sustainably sourced vinyl materials for all products.
-          </p>
-        </div>
-        <div className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left">
-          <span className="text-primary text-xs font-bold uppercase tracking-wider block">CNC Precision</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">
-            State-of-the-art laser cutting for intricate shapes and sharp edges.
-          </p>
-        </div>
+        {serviceBadges.map((badge, index) => (
+          <div
+            key={`${badge.title}-${index}`}
+            className="bg-white border border-[#e7e8e9] p-6 rounded-2xl flex flex-col gap-2 shadow-sm text-center md:text-left"
+          >
+            <span className="text-primary text-xs font-bold uppercase tracking-wider block">{badge.title}</span>
+            <p className="text-[11px] text-slate-500 leading-relaxed font-semibold">{badge.desc}</p>
+          </div>
+        ))}
       </div>
 
     </div>
