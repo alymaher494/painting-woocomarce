@@ -6,6 +6,7 @@ import { ArrowRight, Search, CheckCircle } from "lucide-react";
 import gsap from "gsap";
 
 import { getWooProducts } from "@/lib/api";
+import { toPlainText } from "@/lib/text";
 
 interface Product {
   id: string;
@@ -18,14 +19,6 @@ interface Product {
   image: string;
   features: string[];
 }
-
-const toPlainText = (value: unknown): string => {
-  if (typeof value !== "string") return "";
-  return value
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-};
 
 const DEFAULT_PRODUCTS: Product[] = [
   {
@@ -96,6 +89,15 @@ const DEFAULT_PRODUCTS: Product[] = [
   },
 ];
 
+const DEFAULT_SLUG_ALIASES: Record<string, string> = {
+  "fertige-aufkleber-pizza-design": "fertige-aufkleber",
+  "outdoor-aufkleber-freie-grose": "aufkleber",
+  "premium-b2b-werbeposter": "poster",
+  "aufkleber-mit-festen-auflagen": "aufkleber-auflagen",
+  "acrylglas-fine-art": "acrylglas",
+  "alu-dibond-butler-finish": "alu-dibond",
+};
+
 export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
   const [activeCategory, setActiveCategory] = useState<string>("all");
@@ -113,9 +115,12 @@ export default function ProductsPage() {
           const catSlug = catNode?.slug || "druckprodukte";
           const catName = catNode?.name || "Druckprodukt";
 
-          // Find if there is rich predefined description or features
+          // Find if there is rich predefined description or features.
+          // Only exact slugs or explicit aliases are used: a fuzzy match would
+          // attach the outdoor sticker image to the indoor sticker product.
+          const defaultSlug = DEFAULT_SLUG_ALIASES[node.slug] || node.slug;
           const matchedDefault = DEFAULT_PRODUCTS.find(
-            (p) => p.slug === node.slug || node.slug.includes(p.slug) || p.slug.includes(node.slug)
+            (p) => p.slug === defaultSlug
           );
 
           return {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAlert } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { getWooProductBySlug } from "@/lib/api";
+import { toPlainText } from "@/lib/text";
 
 type SectionKey = "dimensions" | "materials" | "quantity" | "services" | "shipping" | "upload";
 type SectionVisibility = "auto" | "show" | "hide";
@@ -493,9 +494,10 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   const [dynamicProduct, setDynamicProduct] = useState<Partial<ProductInfo> | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const matchedKey = PRODUCT_DATA[slug]
-    ? slug
-    : Object.keys(PRODUCT_DATA).find((k) => slug.includes(k) || k.includes(slug));
+  // Only exact keys are used. A fuzzy match would send
+  // "/products/indoor-aufkleber-freie-grose" to the *outdoor* product because
+  // its slug also contains "aufkleber".
+  const matchedKey = PRODUCT_DATA[slug] ? slug : undefined;
   const fallbackProduct = matchedKey ? PRODUCT_DATA[matchedKey] : GENERIC_DEFAULT_PRODUCT;
   // Resolve legacy/hardcoded slugs to the real WooCommerce slug so live ACF
   // settings are used even when the URL uses a short alias.
@@ -694,12 +696,6 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             return "auto";
           }
           return undefined;
-        };
-
-        const toPlainText = (value: unknown): string | undefined => {
-          if (typeof value !== "string") return undefined;
-          const text = value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-          return text || undefined;
         };
 
         const mappedProduct: Partial<ProductInfo> = {

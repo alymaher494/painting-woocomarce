@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import gsap from "gsap";
 import { getWooCategoryBySlug, getWooProductsByCategory } from "@/lib/api";
+import { toPlainText } from "@/lib/text";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -134,11 +135,8 @@ export default function CategoryPage({ params }: CategoryPageProps) {
                     </div>
 
                     <p className="text-xs text-slate-500 leading-relaxed flex-1">
-                      {product.description || product.shortDescription
-                        ? (product.description || product.shortDescription)
-                            .replace(/<[^>]*>/g, " ")
-                            .replace(/\s+/g, " ")
-                            .trim()
+                      {toPlainText(product.description) || toPlainText(product.shortDescription)
+                        ? (toPlainText(product.description) || toPlainText(product.shortDescription))
                             .slice(0, 150) + "..."
                         : "Premium Druckprodukt aus WooCommerce."}
                     </p>
