@@ -173,6 +173,7 @@ const PRODUCT_FIELDS = `
   databaseId
   name
   slug
+  type
   description
   shortDescription
   image {
@@ -187,6 +188,15 @@ const PRODUCT_FIELDS = `
   metaData {
     key
     value
+  }
+  ... on ProductWithAttributes {
+    attributes(first: 50) {
+      nodes {
+        name
+        label
+        options
+      }
+    }
   }
 `;
 
@@ -382,4 +392,55 @@ export async function getWooProductBySlug(slug: string) {
   }
 
   return null;
+}
+
+// Clothing products (T-shirts, hoodies, sweatshirts) are WooCommerce variable
+// products. WPGraphQL caps connections at 100 nodes, so the variations are
+// collected page by page. Only called for VARIABLE products.
+const PRODUCT_VARIATIONS_QUERY = `
+  query GetProductVariations($slug: ID!, $after: String) {
+    product(id: $slug, idType: SLUG) {
+      ... on ProductWithVariations {
+        variations(first: 100, after: $after) {
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+          nodes {
+            databaseId
+            price
+            regularPrice
+            stockStatus
+            image {
+              sourceUrl
+            }
+            attributes {
+              nodes {
+                name
+                value
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export async function getProductVariations(slug: string) {
+  const collected: any[] = [];
+  let after: string | null = null;
+
+  for (let page = 0; page < 20; page++) {
+    const data = await fetchAPI(PRODUCT_VARIATIONS_QUERY, {
+      variables: { slug, after },
+    });
+    const connection = data?.product?.variations;
+    if (!connection?.nodes?.length) break;
+    collected.push(...connection.nodes);
+    if (!connection.pageInfo?.hasNextPage) break;
+    after = connection.pageInfo.endCursor;
+  }
+
+  return collected;
 }

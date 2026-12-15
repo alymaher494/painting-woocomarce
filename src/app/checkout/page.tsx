@@ -333,7 +333,16 @@ export default function CheckoutPage() {
                 <div key={item.id} className="flex justify-between text-xs text-slate-500 font-medium border-b border-[#e7e8e9] pb-2">
                   <div>
                     <span className="font-bold text-foreground block">{item.productName}</span>
-                    <span>{item.config.width}x{item.config.height} cm | {item.config.quantity}x</span>
+                    <span>
+                      {item.config.width > 0 && item.config.height > 0
+                        ? `${item.config.width}x${item.config.height} cm | `
+                        : ""}
+                      {item.config.quantity}x
+                      {item.config.sides === "both" ? " | Vorder- & Rückseite" : ""}
+                    </span>
+                    {item.config.variationId && item.config.material && (
+                      <span className="block text-[10px] text-slate-400 mt-0.5">{item.config.material}</span>
+                    )}
                   </div>
                   <span className="text-foreground font-bold">{item.pricing.gross.toFixed(2)} €</span>
                 </div>

@@ -13,10 +13,19 @@ export interface PrintConfig {
   fileName?: string;
   fileSize?: string;
   fileUrl?: string;
+  // Clothing / variable products (T-shirts, hoodies, sweatshirts)
+  variationId?: number;
+  attributes?: { name: string; value: string }[];
+  sides?: "front" | "both";
+  backFileName?: string;
+  backFileSize?: string;
+  backFileUrl?: string;
 }
 
 export interface CartItem {
   id: string;
+  /** WooCommerce product id, needed to add a variation to an order. */
+  databaseId?: number;
   productSlug: string;
   productName: string;
   productImage: string;
