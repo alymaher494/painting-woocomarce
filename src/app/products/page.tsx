@@ -123,6 +123,8 @@ export default function ProductsPage() {
             (p) => p.slug === defaultSlug
           );
 
+          const isClothing = (node as { type?: string }).type === "VARIABLE";
+
           return {
             id: node.id || String(node.databaseId),
             slug: node.slug,
@@ -135,7 +137,12 @@ export default function ProductsPage() {
               toPlainText(node.shortDescription) ||
               matchedDefault?.description ||
               "Hochwertiges Druckprodukt mit präziser Konfiguration & Qualitätsprüfung.",
-            image: node.image?.sourceUrl || matchedDefault?.image || "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80",
+            image:
+              node.image?.sourceUrl ||
+              matchedDefault?.image ||
+              (isClothing
+                ? "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&auto=format&fit=crop&q=80"
+                : "https://images.unsplash.com/photo-1541701494587-cb58502866ab?w=500&auto=format&fit=crop&q=80"),
             features: matchedDefault?.features || ["CMYK-Farbraum", "Proficheck inklusive", "Expressversand bereit"],
           };
         });

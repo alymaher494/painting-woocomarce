@@ -18,17 +18,38 @@ export async function POST(request: Request) {
     const lineItems = items.map((item: any) => {
       // Extract numbers from id or fallback to databaseId
       const cleanDbId = item.databaseId || parseInt(item.id.replace(/[^0-9]/g, "") || "99");
+      const isClothing = !!item.config?.variationId;
+      const metaData = isClothing
+        ? [
+            ...(Array.isArray(item.config?.attributes)
+              ? item.config.attributes.map((attribute: any) => ({
+                  key: attribute.name,
+                  value: attribute.value,
+                }))
+              : item.config?.material
+                ? [{ key: "Variante", value: item.config.material }]
+                : []),
+            { key: "Druckseite", value: item.config?.sides === "both" ? "Vorder- & Rückseite" : "Nur Vorderseite" },
+            { key: "Staffeltarif-Netto", value: `${item.pricing.net.toFixed(2)} €` },
+            { key: "Upload-Asset (Vorderseite)", value: item.config?.fileName || "Kein Anhang" },
+            ...(item.config?.sides === "both"
+              ? [{ key: "Upload-Asset (Rückseite)", value: item.config?.backFileName || "Kein Anhang" }]
+              : []),
+          ]
+        : [
+            { key: "Material", value: item.config.material },
+            { key: "Format", value: `${item.config.width}x${item.config.height} cm` },
+            { key: "Staffeltarif-Netto", value: `${item.pricing.net.toFixed(2)} €` },
+            { key: "Upload-Asset", value: item.config?.fileName || "Kein Anhang" },
+          ];
+
       return {
         product_id: cleanDbId,
+        ...(item.config?.variationId ? { variation_id: item.config.variationId } : {}),
         quantity: item.config.quantity,
         subtotal: String(item.pricing.net),
         total: String(item.pricing.net),
-        meta_data: [
-          { key: "Material", value: item.config.material },
-          { key: "Format", value: `${item.config.width}x${item.config.height} cm` },
-          { key: "Staffeltarif-Netto", value: `${item.pricing.net.toFixed(2)} €` },
-          { key: "Upload-Asset", value: item.uploadFile || "Kein Anhang" }
-        ]
+        meta_data: metaData,
       };
     });
 

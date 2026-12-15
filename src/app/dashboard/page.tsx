@@ -154,16 +154,21 @@ function DashboardContent() {
                             <div>
                               <span className="font-bold text-foreground">{item.productName}</span>
                               <div className="text-[10px] text-slate-400 flex flex-wrap gap-3 mt-1 font-semibold">
-                                <span>{item.config.width}x{item.config.height} cm</span>
-                                <span>{item.config.material}</span>
+                                {item.config.width > 0 && item.config.height > 0 && (
+                                  <span>{item.config.width}x{item.config.height} cm</span>
+                                )}
+                                <span>{item.config.variationId ? "Variante" : "Material"}: {item.config.material}</span>
+                                {item.config.sides && (
+                                  <span>Druckseite: {item.config.sides === "both" ? "Vorder- & Rückseite" : "Nur Vorderseite"}</span>
+                                )}
                                 <span>Menge: {item.config.quantity}x</span>
                               </div>
                               
                               {/* Asset File Clickable Link */}
-                              {item.config.fileName && (
+                              {item.config.fileName && item.config.fileName !== "Kein Upload" && (
                                 <div className="mt-2 flex items-center gap-2 text-xs font-semibold">
                                   <FileText className="w-3.5 h-3.5 text-secondary" />
-                                  <span className="text-slate-500">Upload-Asset:</span>
+                                  <span className="text-slate-500">{item.config.sides === "both" ? "Vorderseite:" : "Upload-Asset:"}</span>
                                   <a
                                     href={item.config.fileUrl}
                                     target="_blank"
@@ -171,6 +176,21 @@ function DashboardContent() {
                                     className="text-secondary hover:underline font-bold inline-flex items-center gap-1"
                                   >
                                     {item.config.fileName}
+                                    <Download className="w-3 h-3" />
+                                  </a>
+                                </div>
+                              )}
+                              {item.config.backFileName && (
+                                <div className="mt-1 flex items-center gap-2 text-xs font-semibold">
+                                  <FileText className="w-3.5 h-3.5 text-secondary" />
+                                  <span className="text-slate-500">Rückseite:</span>
+                                  <a
+                                    href={item.config.backFileUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-secondary hover:underline font-bold inline-flex items-center gap-1"
+                                  >
+                                    {item.config.backFileName}
                                     <Download className="w-3 h-3" />
                                   </a>
                                 </div>

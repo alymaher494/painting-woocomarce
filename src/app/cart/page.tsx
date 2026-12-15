@@ -48,17 +48,24 @@ export default function CartPage() {
                   <div className="flex flex-col gap-1">
                     <h3 className="text-base font-extrabold text-foreground leading-snug">{item.productName}</h3>
                     <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-1 font-semibold mt-1">
-                      <span>Maße: <strong className="text-foreground">{item.config.width}x{item.config.height} cm</strong></span>
+                      {item.config.width > 0 && item.config.height > 0 && (
+                        <span>Maße: <strong className="text-foreground">{item.config.width}x{item.config.height} cm</strong></span>
+                      )}
                       <span>Menge: <strong className="text-foreground">{item.config.quantity}x</strong></span>
-                      <span>Material: <strong className="text-foreground">{item.config.material}</strong></span>
+                      {item.config.material && (
+                        <span>{item.config.variationId ? "Variante" : "Material"}: <strong className="text-foreground">{item.config.material}</strong></span>
+                      )}
+                      {item.config.sides && (
+                        <span>Druckseite: <strong className="text-foreground">{item.config.sides === "both" ? "Vorder- & Rückseite" : "Nur Vorderseite"}</strong></span>
+                      )}
                       <span>Versand: <strong className="text-foreground">{item.config.delivery.toUpperCase()}</strong></span>
                     </div>
 
                     {/* Uploaded File Link */}
-                    {item.config.fileName && (
+                    {item.config.fileName && item.config.fileName !== "Kein Upload" && (
                       <div className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold">
                         <FileText className="w-3.5 h-3.5 text-secondary" />
-                        <span className="text-slate-500">Datei:</span>
+                        <span className="text-slate-500">{item.config.sides === "both" ? "Vorderseite:" : "Datei:"}</span>
                         <a
                           href={item.config.fileUrl}
                           target="_blank"
@@ -68,6 +75,21 @@ export default function CartPage() {
                           {item.config.fileName}
                         </a>
                         <span className="text-slate-400 text-[10px]">({item.config.fileSize})</span>
+                      </div>
+                    )}
+                    {item.config.backFileName && (
+                      <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <FileText className="w-3.5 h-3.5 text-secondary" />
+                        <span className="text-slate-500">Rückseite:</span>
+                        <a
+                          href={item.config.backFileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-secondary hover:underline font-bold break-all"
+                        >
+                          {item.config.backFileName}
+                        </a>
+                        <span className="text-slate-400 text-[10px]">({item.config.backFileSize})</span>
                       </div>
                     )}
                   </div>

@@ -3,10 +3,21 @@
 import React, { use, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAlert, Shirt } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { getWooProductBySlug } from "@/lib/api";
+import { getWooProductBySlug, getProductVariations } from "@/lib/api";
 import { toPlainText } from "@/lib/text";
+import {
+  PRODUCT_IMAGE_FALLBACK,
+  findVariation,
+  formatEuro,
+  getOptionUnitPrice,
+  parseWooPrice,
+  resolveSwatchColor,
+  swatchLabel,
+  type WooAttribute,
+  type WooVariation,
+} from "@/lib/clothing";
 
 type SectionKey = "dimensions" | "materials" | "quantity" | "services" | "shipping" | "upload";
 type SectionVisibility = "auto" | "show" | "hide";
@@ -17,6 +28,11 @@ interface ProductInfo {
   category: string;
   image: string;
   thumbnails: string[];
+  databaseId?: number;
+  /** WooCommerce product type, e.g. SIMPLE or VARIABLE. */
+  productType?: string;
+  /** Variation attributes (colour, size, finishing) of a variable product. */
+  attributes?: WooAttribute[];
   baseCm2Price: number; // Price per square cm
   materials: { name: string; desc: string; extraFactor: number }[];
   baseSetupFee: number;
@@ -518,13 +534,19 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       ? product.serviceBadges
       : DEFAULT_SERVICE_BADGES;
 
+  const isClothingProduct =
+    product.productType === "VARIABLE" ||
+    (Array.isArray(product.attributes) && product.attributes.length > 0);
+
   // Section visibility: an explicit ACF choice wins; "auto" reproduces the
   // historical behaviour so products do not change on deploy until the editor
   // sets a section to "Immer anzeigen" or "Ausblenden".
   const sections = useMemo(() => {
     const autoVisible: Record<SectionKey, boolean> = {
-      dimensions: true,
-      materials: !product.isFixedDesign,
+      // Clothing products use colour/size/finishing options instead of the
+      // print calculator's dimensions and materials.
+      dimensions: !isClothingProduct,
+      materials: !isClothingProduct && !product.isFixedDesign,
       quantity: true,
       services: !product.isFixedDesign,
       shipping: !product.isFixedDesign,
@@ -550,7 +572,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     order.filter(isVisible).forEach((key, index) => numbers.set(key, index + 1));
 
     return { isVisible, numbers };
-  }, [product]);
+  }, [product, isClothingProduct]);
 
   // Configurator States
   const [width, setWidth] = useState<number>(product.presets ? product.presets[0].w : (product.minWidth || 10));
@@ -567,12 +589,37 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [backFile, setBackFile] = useState<{ name: string; size: string; url: string } | null>(null);
+  const [isUploadingBack, setIsUploadingBack] = useState<boolean>(false);
+  const [backUploadProgress, setBackUploadProgress] = useState<number>(0);
+  const [backFileError, setBackFileError] = useState<string | null>(null);
+
+  // Clothing (variable product) states
+  const [variations, setVariations] = useState<WooVariation[]>([]);
+  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
 
   // Active picture preview state
   const [activeImage, setActiveImage] = useState<string>(product.image);
 
   // Price Calculations
   const [pricing, setPricing] = useState({ net: 0, vat: 0, gross: 0 });
+
+  const selectedVariation = useMemo(
+    () => (isClothingProduct ? findVariation(variations, selectedAttributes) : undefined),
+    [isClothingProduct, variations, selectedAttributes]
+  );
+  const clothingUnitGross = selectedVariation?.price ?? 0;
+  const clothingTotalGross = clothingUnitGross * quantity;
+  const wantsBackSide = /vorder.*r(ü|u)ck|beid/i.test(
+    String(selectedAttributes["druckseite"] || selectedAttributes["Druckseite"] || selectedAttributes["seite"] || selectedAttributes["Seite"] || "")
+  );
+  const selectedVariationOutOfStock = selectedVariation?.stockStatus === "OUT_OF_STOCK";
+  const clothingSelectionComplete = !!(
+    isClothingProduct &&
+    product.attributes?.length &&
+    product.attributes.every((attribute) => selectedAttributes[attribute.name])
+  );
+  const canAddClothingToCart = clothingSelectionComplete && !!selectedVariation && selectedVariation.stockStatus !== "OUT_OF_STOCK" && quantity >= 1;
 
   // 1. Fetch Dynamic WordPress/WooCommerce product properties
   useEffect(() => {
@@ -590,6 +637,42 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             );
           }
           return;
+        }
+
+        // Variable products (T-shirts / hoodies / sweatshirts) carry their
+        // selectable options as variations. Fetch them in a second call so the
+        // existing calculator query stays untouched.
+        if (
+          wpProduct.type === "VARIABLE" ||
+          (Array.isArray(wpProduct.attributes?.nodes) && wpProduct.attributes.nodes.length > 0)
+        ) {
+          const rawVariations = await getProductVariations(liveSlug);
+          const parsedVariations: WooVariation[] = rawVariations
+            .map((variation: any) => ({
+              databaseId: Number(variation.databaseId),
+              price: parseWooPrice(variation.price ?? variation.regularPrice),
+              regularPrice: parseWooPrice(variation.regularPrice) || undefined,
+              stockStatus: String(variation.stockStatus || "IN_STOCK"),
+              image: variation.image?.sourceUrl || undefined,
+              attributes: Array.isArray(variation.attributes?.nodes)
+                ? variation.attributes.nodes.map((attribute: any) => ({
+                    name: String(attribute.name),
+                    value: String(attribute.value),
+                  }))
+                : [],
+            }))
+            .filter((variation: WooVariation) => variation.databaseId > 0 && variation.attributes.length > 0);
+          setVariations(parsedVariations);
+          const defaultAttributes: Record<string, string> = {};
+          for (const node of wpProduct.attributes?.nodes || []) {
+            if (Array.isArray(node.options) && node.options[0]) {
+              defaultAttributes[node.name] = String(node.options[0]);
+            }
+          }
+          setSelectedAttributes(defaultAttributes);
+        } else {
+          setVariations([]);
+          setSelectedAttributes({});
         }
 
         const metaMap: Record<string, unknown> = {};
@@ -707,6 +790,25 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             toPlainText(wpProduct.description) || toPlainText(wpProduct.shortDescription),
           category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
           image: wpProduct.image?.sourceUrl || undefined,
+          // A variable product without photos must not inherit the stock photo
+          // of the generic fallback product.
+          ...(wpProduct.image?.sourceUrl
+            ? {}
+            : {
+                image: PRODUCT_IMAGE_FALLBACK,
+                thumbnails: [PRODUCT_IMAGE_FALLBACK],
+              }),
+          databaseId: wpProduct.databaseId ?? undefined,
+          productType: wpProduct.type || undefined,
+          attributes: Array.isArray(wpProduct.attributes?.nodes)
+            ? wpProduct.attributes.nodes
+                .filter((attribute: any) => Array.isArray(attribute.options) && attribute.options.length > 0)
+                .map((attribute: any) => ({
+                  name: String(attribute.name),
+                  label: String(attribute.label || attribute.name),
+                  options: attribute.options.map(String),
+                }))
+            : undefined,
           baseCm2Price: pickNumber("baseCm2Price"),
           baseSetupFee: pickNumber("baseSetupFee"),
           isPresetOnly: pickBoolean("isPresetOnly"),
@@ -768,6 +870,9 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       }
       setHasGrommets(false);
       setFile(null);
+      setBackFile(null);
+      setFileError(null);
+      setBackFileError(null);
       setActiveImage(product.image);
 
       if (product.isRestrictedQuantities && product.allowedQuantities && product.allowedQuantities.length > 0) {
@@ -779,6 +884,25 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   }, [slug, dynamicProduct]);
 
   useEffect(() => {
+    // Clothing / variable products: price comes from the selected WooCommerce
+    // variation (gross). Front/back is a WooCommerce attribute, so its price and
+    // stock are controlled from the dashboard.
+    if (isClothingProduct) {
+      const baseGross = (selectedVariation?.price ?? 0) * quantity;
+      const deliveryFee =
+        delivery === "priority" ? 15.0 : delivery === "48h" ? 25.0 : delivery === "24h" ? 45.0 : 0;
+      const extraServices =
+        (qualityCheck ? 2.5 : 0) + (postInvoice ? 1.5 : 0) + deliveryFee;
+      const totalGross = baseGross + extraServices;
+      const totalNet = totalGross / 1.19;
+      setPricing({
+        net: parseFloat(totalNet.toFixed(2)),
+        vat: parseFloat((totalGross - totalNet).toFixed(2)),
+        gross: parseFloat(totalGross.toFixed(2)),
+      });
+      return;
+    }
+
     let rawPrintCost = 0;
     const materialFactor = product.materials.find((m: any) => m.name === selectedMaterial)?.extraFactor || 1.0;
 
@@ -851,7 +975,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
         gross: parseFloat(grossTotal.toFixed(2)),
       });
     }
-  }, [width, height, quantity, selectedMaterial, qualityCheck, postInvoice, delivery, hasGrommets, product]);
+  }, [width, height, quantity, selectedMaterial, qualityCheck, postInvoice, delivery, hasGrommets, product, isClothingProduct, selectedVariation]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0];
@@ -886,7 +1010,101 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     }, 150);
   };
 
+  const handleBackFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const uploadedFile = e.target.files?.[0];
+    if (!uploadedFile) return;
+
+    setBackFileError(null);
+    const validExtensions = ["pdf", "jpg", "png", "jpeg"];
+    const ext = uploadedFile.name.split(".").pop()?.toLowerCase();
+
+    if (!ext || !validExtensions.includes(ext)) {
+      setBackFileError("Ungültiges Dateiformat. Bitte laden Sie eine PDF, PNG oder JPG Datei hoch.");
+      return;
+    }
+
+    setIsUploadingBack(true);
+    setBackUploadProgress(0);
+
+    const interval = setInterval(() => {
+      setBackUploadProgress((prev) => {
+        if (prev >= 100) {
+          clearInterval(interval);
+          setIsUploadingBack(false);
+          setBackFile({
+            name: uploadedFile.name,
+            size: (uploadedFile.size / (1024 * 1024)).toFixed(1) + " MB",
+            url: `https://shop.headless-commerce.de/uploads/secure/${encodeURIComponent(uploadedFile.name)}`,
+          });
+          return 100;
+        }
+        return prev + 20;
+      });
+    }, 150);
+  };
+
   const handleAddToCart = () => {
+    // Clothing / variable products: the variation defines the real price.
+    if (isClothingProduct) {
+      const missing = (product.attributes || []).find((attribute) => !selectedAttributes[attribute.name]);
+      if (missing) {
+        alert(`Bitte wählen Sie eine Option für "${missing.label}".`);
+        return;
+      }
+      if (!selectedVariation) {
+        alert("Diese Kombination ist leider nicht verfügbar. Bitte wählen Sie eine andere Variante.");
+        return;
+      }
+      if (sections.isVisible("upload") && !file) {
+        setFileError("Bitte laden Sie vor dem Hinzufügen zum Warenkorb eine Druckdatei hoch.");
+        document.getElementById("uploader-section")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      const wantsBack = /vorder.*r(ü|u)ck|beid/i.test(
+        String(selectedAttributes["druckseite"] || selectedAttributes["Druckseite"] || selectedAttributes["seite"] || selectedAttributes["Seite"] || "")
+      );
+      if (wantsBack && !backFile) {
+        setBackFileError("Bitte laden Sie die Rückseiten-Datei hoch oder wählen Sie nur Vorderseite.");
+        document.getElementById("back-uploader-section")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      if (selectedVariation.stockStatus === "OUT_OF_STOCK") {
+        alert("Diese Variante ist derzeit nicht auf Lager. Bitte wählen Sie eine andere Kombination.");
+        return;
+      }
+
+      addToCart({
+        databaseId: product.databaseId,
+        productSlug: slug,
+        productName: product.name,
+        productImage: selectedVariation.image || product.image || PRODUCT_IMAGE_FALLBACK,
+        config: {
+          width: 0,
+          height: 0,
+          quantity,
+          material: (product.attributes || [])
+            .map((attribute) => `${attribute.label}: ${selectedAttributes[attribute.name] || ""}`)
+            .filter((entry) => !entry.endsWith(": "))
+            .join(", "),
+          qualityCheck,
+          postInvoice,
+          delivery,
+          fileName: file?.name || "Kein Upload",
+          fileSize: file?.size || "0 MB",
+          fileUrl: file?.url || "",
+          variationId: selectedVariation.databaseId,
+          attributes: Object.entries(selectedAttributes).map(([name, value]) => ({ name, value })),
+          sides: wantsBack ? "both" : "front",
+          backFileName: wantsBack ? backFile?.name : undefined,
+          backFileSize: wantsBack ? backFile?.size : undefined,
+          backFileUrl: wantsBack ? backFile?.url : undefined,
+        },
+        pricing,
+      });
+      router.push("/cart");
+      return;
+    }
+
     // 1. Validation for Custom Sizing Limits (Type 2: min/max limits)
     if (!product.isPresetOnly) {
       const minW = product.minWidth || 2;
@@ -908,6 +1126,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     }
 
     const cartPayload = {
+      databaseId: product.databaseId,
       productSlug: slug,
       productName: product.name,
       productImage: product.image,
@@ -1059,6 +1278,125 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             </p>
           </div>
 
+          {/* Clothing options (variable products: colour / size / finishing / sides) */}
+          {isClothingProduct && product.attributes && product.attributes.length > 0 && (
+            <div className="flex flex-col gap-6">
+              {product.attributes.map((attribute) => {
+                const isColor = /farbe|color|colour/i.test(attribute.name + " " + attribute.label);
+                const selected = selectedAttributes[attribute.name] || "";
+                return (
+                  <div key={attribute.name} className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-foreground font-bold text-sm">
+                        {attribute.label}
+                      </h3>
+                      {selected && (
+                        <span className="text-[11px] text-slate-500 font-semibold">
+                          Ausgewählt: <span className="text-foreground">{swatchLabel(selected)}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {isColor ? (
+                      <div className="flex flex-wrap gap-3">
+                        {attribute.options.map((option) => {
+                          const swatch = resolveSwatchColor(option);
+                          const active = selected === option;
+                          const optionPrice = getOptionUnitPrice(variations, attribute.name, option);
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() =>
+                                setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))
+                              }
+                              className={`group flex flex-col items-center gap-2 rounded-xl border p-2 transition-all cursor-pointer ${
+                                active ? "border-primary bg-primary/5 shadow-sm" : "border-[#e7e8e9] hover:border-primary"
+                              }`}
+                              title={swatchLabel(option)}
+                            >
+                              <span
+                                className="h-9 w-9 rounded-full shadow-inner"
+                                style={{
+                                  backgroundColor: swatch.hex,
+                                  border: swatch.needsBorder ? "1px solid #d1d5db" : "1px solid transparent",
+                                  outline: active ? "2px solid #b40065" : "none",
+                                  outlineOffset: "2px",
+                                }}
+                              />
+                              <span className="text-[10px] font-bold text-foreground text-center leading-tight max-w-[72px]">
+                                {swatchLabel(option)}
+                              </span>
+                              {optionPrice !== undefined && (
+                                <span className="text-[9px] text-slate-400 font-semibold">{formatEuro(optionPrice)}</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {attribute.options.map((option) => {
+                          const active = selected === option;
+                          const optionPrice = getOptionUnitPrice(variations, attribute.name, option);
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() =>
+                                setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))
+                              }
+                              className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                                active
+                                  ? "bg-primary text-white border-primary shadow-sm"
+                                  : "bg-white text-foreground border-[#e7e8e9] hover:border-primary"
+                              }`}
+                            >
+                              <span>{option}</span>
+                              {optionPrice !== undefined && (
+                                <span className={`ml-2 text-[10px] ${active ? "text-white/80" : "text-slate-400"}`}>
+                                  {formatEuro(optionPrice)}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+
+
+              {/* Selected variant summary */}
+              <div className={`rounded-xl border p-4 ${selectedVariation ? "bg-[#f8f9fa] border-[#e7e8e9]" : "bg-amber-50 border-amber-200"}`}>
+                {selectedVariation ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ausgewählte Variante</span>
+                      <span className="text-xs font-semibold text-foreground">
+                        {Object.entries(selectedAttributes).map(([name, value]) => `${name}: ${swatchLabel(value)}`).join(" · ")}
+
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-lg font-black text-foreground">{formatEuro(clothingUnitGross)}</span>
+                      <span className="text-[10px] text-slate-400 block font-semibold">pro Stück, brutto</span>
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-xs font-semibold text-amber-700">
+                    Bitte wählen Sie eine verfügbare Kombination aus Farbe, Größe, Veredelung und Druckseite.
+                  </span>
+                )}
+                {selectedVariationOutOfStock && (
+                  <p className="text-xs font-semibold text-red-600 mt-3">Diese Variante ist derzeit nicht auf Lager. Bitte wählen Sie eine andere Kombination.</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* 1. Choose Size Preset / Custom */}
           {sections.isVisible("dimensions") && (
           <div className="flex flex-col gap-4">
@@ -1177,10 +1515,17 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           {sections.isVisible("quantity") && (
           <div className="flex flex-col gap-4">
                 <div>
-                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("quantity")}. Bestellmenge & Staffelpreise</h3>
+                  <h3 className="text-foreground font-bold text-sm">
+                    {sections.numbers.get("quantity")}. {isClothingProduct ? "Stückzahl" : "Bestellmenge & Staffelpreise"}
+                  </h3>
+                  {isClothingProduct && selectedVariation && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {formatEuro(clothingUnitGross)} pro Stück × {quantity} = <span className="font-semibold text-foreground">{formatEuro(clothingTotalGross)}</span>
+                    </p>
+                  )}
                 </div>
                 
-                {product.hideStaffelpreise ? (
+                {(product.hideStaffelpreise || isClothingProduct) ? (
                   /* Simple direct input for small individual quantities (Type 1 and Type 2) */
                   <div className="flex items-center gap-3 mt-1">
                     <div className="flex flex-col">
@@ -1379,8 +1724,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
               {/* File Upload */}
               <div id="uploader-section" className="flex flex-col gap-4">
                 <div>
-                  <h3 className="text-foreground font-bold text-sm">{sections.numbers.get("upload")}. Druckdatei hochladen</h3>
+                  <h3 className="text-foreground font-bold text-sm">
+                    {sections.numbers.get("upload")}. {isClothingProduct ? "Logo / Druckdatei hochladen" : "Druckdatei hochladen"}
+                  </h3>
+                  {isClothingProduct && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Laden Sie Ihr Logo für die Vorderseite hoch (PDF, PNG oder JPG). Wenn Sie die Option „Vorder- &amp; Rückseite“ gewählt haben, können Sie unten eine zweite Datei für die Rückseite hinzufügen.
+                    </p>
+                  )}
                 </div>
+
+                {isClothingProduct && (
+                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <Shirt className="w-3.5 h-3.5" />
+                    <span>Vorderseite</span>
+                  </div>
+                )}
                 
                 {!file ? (
                   <div className="border-2 border-dashed border-[#e7e8e9] rounded-2xl p-8 text-center bg-[#f8f9fa] hover:border-primary hover:bg-[#f3f4f5] transition-colors relative">
@@ -1442,6 +1801,71 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                 )}
 
                 {fileError && <p className="text-xs text-red-500 font-semibold">{fileError}</p>}
+
+                {isClothingProduct && wantsBackSide && (
+                  <div id="back-uploader-section" className="flex flex-col gap-4 pt-2">
+                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <Shirt className="w-3.5 h-3.5" />
+                      <span>Rückseite</span>
+                    </div>
+
+                    {!backFile ? (
+                      <div className="border-2 border-dashed border-[#e7e8e9] rounded-2xl p-8 text-center bg-[#f8f9fa] hover:border-primary hover:bg-[#f3f4f5] transition-colors relative">
+                        <input
+                          type="file"
+                          onChange={handleBackFileUpload}
+                          accept=".pdf,.png,.jpg,.jpeg"
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          disabled={isUploadingBack}
+                        />
+                        <div className="flex flex-col items-center gap-3">
+                          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                            <Upload className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-bold text-foreground block">Rückseiten-Datei hochladen</span>
+                            <span className="text-[10px] text-slate-400 mt-1 block">PDF, PNG, JPG (max. 100MB)</span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded bg-primary/10 flex items-center justify-center text-primary">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className="text-xs font-bold text-foreground block truncate max-w-[250px] md:max-w-[400px]">
+                              {backFile.name}
+                            </span>
+                            <span className="text-[10px] text-slate-400">{backFile.size} | Druckdaten bereit</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setBackFile(null)}
+                          className="text-xs text-red-500 hover:text-red-600 hover:underline font-bold cursor-pointer"
+                        >
+                          Entfernen
+                        </button>
+                      </div>
+                    )}
+
+                    {isUploadingBack && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex justify-between text-[10px] text-slate-500 font-bold">
+                          <span>Druckdaten-Check läuft...</span>
+                          <span>{backUploadProgress}%</span>
+                        </div>
+                        <div className="w-full bg-[#f3f4f5] h-2 rounded-full overflow-hidden">
+                          <div className="bg-primary h-full transition-all duration-150" style={{ width: `${backUploadProgress}%` }} />
+                        </div>
+                      </div>
+                    )}
+
+                    {backFileError && <p className="text-xs text-red-500 font-semibold">{backFileError}</p>}
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -1465,7 +1889,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
               <button
                 onClick={handleAddToCart}
                 type="button"
-                className="w-full md:w-auto flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-[#b40065] hover:bg-[#db1f7f] text-white font-extrabold text-sm hover:shadow-lg transition-all transform active:scale-95 cursor-pointer"
+                disabled={isClothingProduct && (!canAddClothingToCart || selectedVariationOutOfStock)}
+                className="w-full md:w-auto flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-[#b40065] hover:bg-[#db1f7f] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm hover:shadow-lg transition-all transform active:scale-95 cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" />
                 In den Warenkorb
