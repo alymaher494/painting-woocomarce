@@ -14,10 +14,10 @@ const DEFAULT_HERO_SLIDES = [
 ];
 
 const DEFAULT_CATEGORIES = [
-  { title: "Aufkleber", slug: "aufkleber" },
-  { title: "Fertige Aufkleber", slug: "fertige-aufkleber" },
-  { title: "Plattendruck & Schilder", slug: "plattendruck-schilder" },
-  { title: "Poster", slug: "poster" }
+  { title: "Aufkleber", slug: "aufkleber", image: "https://images.unsplash.com/photo-1572375992501-4b0892d50c69?w=800&auto=format&fit=crop&q=70" },
+  { title: "Fertige Aufkleber", slug: "fertige-aufkleber", image: "https://images.unsplash.com/photo-1634157703702-3c124b455499?w=800&auto=format&fit=crop&q=70" },
+  { title: "Plattendruck & Schilder", slug: "plattendruck-schilder", image: "https://images.unsplash.com/photo-1563291074-2bf8677ac0e5?w=800&auto=format&fit=crop&q=70" },
+  { title: "Poster", slug: "poster", image: "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=800&auto=format&fit=crop&q=70" }
 ];
 
 export default function Home() {
@@ -30,7 +30,7 @@ export default function Home() {
   const [heroTitle, setHeroTitle] = useState("Premium Druck & Design für Ihren Erfolg");
   const [heroDescription, setHeroDescription] = useState("Wir bringen Ihre Ideen gross raus. Von hochwertigen Aufklebern bis zum kompletten Corporate Design.");
   const [heroSlides, setHeroSlides] = useState(DEFAULT_HERO_SLIDES);
-  const [homeCategories, setHomeCategories] = useState<{ title: string; slug: string }[]>(DEFAULT_CATEGORIES);
+  const [homeCategories, setHomeCategories] = useState<{ title: string; slug: string; image?: string }[]>(DEFAULT_CATEGORIES);
 
   // State for Hero Background Slides
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -48,7 +48,13 @@ export default function Home() {
 
       const wooCats = await getWooCategories();
       if (wooCats && wooCats.length > 0) {
-        setHomeCategories(wooCats.map((c: any) => ({ title: c.name, slug: c.slug })));
+        setHomeCategories(
+          wooCats.map((c: any) => ({
+            title: c.name,
+            slug: c.slug,
+            image: c.image?.sourceUrl || undefined,
+          }))
+        );
       }
     }
     loadCMSData();
@@ -170,14 +176,30 @@ export default function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {homeCategories.map((cat, i) => (
             <Link
-              key={i}
+              key={cat.slug || i}
               href={`/categories/${cat.slug}`}
-              className="outline-card p-8 text-center flex flex-col justify-between aspect-square group cursor-pointer hover:border-primary"
+              className="group relative overflow-hidden rounded-2xl border border-[#e7e8e9] bg-white shadow-sm hover:border-primary hover:shadow-md transition-all aspect-[4/5] flex flex-col"
             >
-              <LogoEmblem />
-              <h3 className="text-sm font-extrabold text-foreground group-hover:text-primary transition-colors">
-                {cat.title}
-              </h3>
+              <div className="relative flex-1 overflow-hidden bg-[#f3f4f5]">
+                {cat.image ? (
+                  <img
+                    src={cat.image}
+                    alt={cat.title}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <LogoEmblem />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+              </div>
+              <div className="p-4 md:p-5 text-center bg-white">
+                <h3 className="text-sm md:text-base font-extrabold text-foreground group-hover:text-primary transition-colors">
+                  {cat.title}
+                </h3>
+              </div>
             </Link>
           ))}
         </div>

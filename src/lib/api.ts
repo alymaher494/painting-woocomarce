@@ -98,6 +98,9 @@ async function fetchWooCategories() {
           name
           slug
           description
+          image {
+            sourceUrl
+          }
         }
       }
     }

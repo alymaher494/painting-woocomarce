@@ -1871,7 +1871,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           )}
 
           {/* Pricing Engine Summary Box */}
-          <div className="p-6 rounded-2xl bg-[#f8f9fa] border border-[#e7e8e9] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+          <div id="pricing-summary" className="p-6 rounded-2xl bg-[#f8f9fa] border border-[#e7e8e9] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="flex flex-col">
               <div className="flex flex-col">
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Estimated Subtotal:</span>
@@ -1912,6 +1912,33 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           </div>
         ))}
       </div>
+
+      {/* Sticky price bar so price stays visible while configuring */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#e7e8e9] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 shadow-[0_-8px_24px_rgba(0,0,0,0.06)]">
+        <div className="max-w-[1400px] mx-auto px-4 py-3 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => document.getElementById("pricing-summary")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+            className="text-left min-w-0"
+            title="Zur Preisübersicht springen"
+          >
+            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Gesamt (Brutto)</div>
+            <div className="text-lg md:text-xl font-black text-foreground leading-tight">{pricing.gross.toFixed(2)} €</div>
+            <div className="text-[10px] text-slate-500 font-semibold truncate">Netto {pricing.net.toFixed(2)} € · MwSt. {pricing.vat.toFixed(2)} €</div>
+          </button>
+          <button
+            onClick={handleAddToCart}
+            type="button"
+            disabled={isClothingProduct && (!canAddClothingToCart || selectedVariationOutOfStock)}
+            className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#b40065] hover:bg-[#db1f7f] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-sm"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span className="hidden sm:inline">In den Warenkorb</span>
+            <span className="sm:hidden">In den Warenkorb</span>
+          </button>
+        </div>
+      </div>
+      <div className="h-24" aria-hidden="true" />
 
     </div>
     </div>
