@@ -577,6 +577,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   // Configurator States
   const [width, setWidth] = useState<number>(product.presets ? product.presets[0].w : (product.minWidth || 10));
   const [height, setHeight] = useState<number>(product.presets ? product.presets[0].h : (product.minHeight || 10));
+  const [widthInput, setWidthInput] = useState<string>(String(product.presets ? product.presets[0].w : (product.minWidth || 10)));
+  const [heightInput, setHeightInput] = useState<string>(String(product.presets ? product.presets[0].h : (product.minHeight || 10)));
   const [quantity, setQuantity] = useState<number>(product.minQuantity || 1);
   const [selectedMaterial, setSelectedMaterial] = useState<string>(product.materials[0].name);
   const [qualityCheck, setQualityCheck] = useState<boolean>(true);
@@ -597,6 +599,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   // Clothing (variable product) states
   const [variations, setVariations] = useState<WooVariation[]>([]);
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+  // Multi-size matrix (clothing): quantity per size in one screen, one shared upload/order action.
+  const [sizeQuantities, setSizeQuantities] = useState<Record<string, number>>({});
 
   // Active picture preview state
   const [activeImage, setActiveImage] = useState<string>(product.image);
@@ -604,22 +608,57 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   // Price Calculations
   const [pricing, setPricing] = useState({ net: 0, vat: 0, gross: 0 });
 
-  const selectedVariation = useMemo(
-    () => (isClothingProduct ? findVariation(variations, selectedAttributes) : undefined),
-    [isClothingProduct, variations, selectedAttributes]
+  const sizeAttribute = useMemo(
+    () => (product.attributes || []).find((a) => /grö(ss|ß)e|size|groesse/i.test(a.name + " " + a.label)),
+    [product.attributes]
   );
-  const clothingUnitGross = selectedVariation?.price ?? 0;
-  const clothingTotalGross = clothingUnitGross * quantity;
+  const isSizeMatrix = isClothingProduct && !!sizeAttribute;
+  const nonSizeAttributes = useMemo(
+    () => (product.attributes || []).filter((a) => !sizeAttribute || a.name !== sizeAttribute.name),
+    [product.attributes, sizeAttribute]
+  );
+
   const wantsBackSide = /vorder.*r(ü|u)ck|beid/i.test(
     String(selectedAttributes["druckseite"] || selectedAttributes["Druckseite"] || selectedAttributes["seite"] || selectedAttributes["Seite"] || "")
   );
-  const selectedVariationOutOfStock = selectedVariation?.stockStatus === "OUT_OF_STOCK";
+
+  const clothingLines = useMemo(() => {
+    if (!isSizeMatrix || !sizeAttribute) return [] as { size: string; qty: number; variation?: WooVariation }[];
+    return sizeAttribute.options
+      .map((size) => {
+        const qty = Math.max(0, Math.floor(Number(sizeQuantities[size] || 0)));
+        const selection = { ...selectedAttributes, [sizeAttribute.name]: size };
+        const variation = findVariation(variations, selection);
+        return { size, qty, variation };
+      })
+      .filter((line) => line.qty > 0);
+  }, [isSizeMatrix, sizeAttribute, sizeQuantities, selectedAttributes, variations]);
+
+  const clothingMatrixTotalQty = useMemo(() => clothingLines.reduce((s, l) => s + l.qty, 0), [clothingLines]);
+  const clothingMatrixTotalNet = useMemo(
+    () => clothingLines.reduce((s, l) => s + (l.variation?.price ?? 0) * l.qty, 0),
+    [clothingLines]
+  );
+
+  const selectedVariation = useMemo(
+    () => (isClothingProduct && !isSizeMatrix ? findVariation(variations, selectedAttributes) : undefined),
+    [isClothingProduct, isSizeMatrix, variations, selectedAttributes]
+  );
+  const clothingUnitNet = isSizeMatrix
+    ? (clothingLines[0]?.variation?.price ?? 0)
+    : (selectedVariation?.price ?? 0);
+  const clothingTotalNet = isSizeMatrix ? clothingMatrixTotalNet : clothingUnitNet * quantity;
+
+  const selectedVariationOutOfStock = !isSizeMatrix && selectedVariation?.stockStatus === "OUT_OF_STOCK";
   const clothingSelectionComplete = !!(
     isClothingProduct &&
-    product.attributes?.length &&
-    product.attributes.every((attribute) => selectedAttributes[attribute.name])
+    (isSizeMatrix
+      ? nonSizeAttributes.every((attribute) => selectedAttributes[attribute.name]) && clothingMatrixTotalQty > 0
+      : (product.attributes?.length && product.attributes.every((attribute) => selectedAttributes[attribute.name])))
   );
-  const canAddClothingToCart = clothingSelectionComplete && !!selectedVariation && selectedVariation.stockStatus !== "OUT_OF_STOCK" && quantity >= 1;
+  const canAddClothingToCart = isSizeMatrix
+    ? (nonSizeAttributes.every((attribute) => selectedAttributes[attribute.name]) && clothingLines.length > 0 && clothingLines.every((l) => !!l.variation && l.variation.stockStatus !== "OUT_OF_STOCK"))
+    : (clothingSelectionComplete && !!selectedVariation && selectedVariation.stockStatus !== "OUT_OF_STOCK" && quantity >= 1);
 
   // 1. Fetch Dynamic WordPress/WooCommerce product properties
   useEffect(() => {
@@ -858,13 +897,12 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   // 2. Synchronize calculator input states when product configurations change
   useEffect(() => {
     if (product) {
-      if (product.presets && product.presets.length > 0) {
-        setWidth(product.presets[0].w);
-        setHeight(product.presets[0].h);
-      } else {
-        setWidth(product.minWidth || 10);
-        setHeight(product.minHeight || 10);
-      }
+      const nextW = product.presets && product.presets.length > 0 ? product.presets[0].w : (product.minWidth || 10);
+      const nextH = product.presets && product.presets.length > 0 ? product.presets[0].h : (product.minHeight || 10);
+      setWidth(nextW);
+      setHeight(nextH);
+      setWidthInput(String(nextW));
+      setHeightInput(String(nextH));
       if (product.materials && product.materials.length > 0) {
         setSelectedMaterial(product.materials[0].name);
       }
@@ -874,6 +912,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       setFileError(null);
       setBackFileError(null);
       setActiveImage(product.image);
+      setSizeQuantities({});
 
       if (product.isRestrictedQuantities && product.allowedQuantities && product.allowedQuantities.length > 0) {
         setQuantity(product.allowedQuantities[0]);
@@ -884,20 +923,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   }, [slug, dynamicProduct]);
 
   useEffect(() => {
-    // Clothing / variable products: price comes from the selected WooCommerce
-    // variation (gross). Front/back is a WooCommerce attribute, so its price and
-    // stock are controlled from the dashboard.
+    // Clothing / variable products: variation price is treated as NET (zzgl. MwSt.).
+    // Front/back is a WooCommerce attribute, so its price and stock are controlled from the dashboard.
     if (isClothingProduct) {
-      const baseGross = (selectedVariation?.price ?? 0) * quantity;
+      const baseNet = isSizeMatrix
+        ? clothingLines.reduce((sum, line) => sum + (line.variation?.price ?? 0) * line.qty, 0)
+        : (selectedVariation?.price ?? 0) * quantity;
       const deliveryFee =
         delivery === "priority" ? 15.0 : delivery === "48h" ? 25.0 : delivery === "24h" ? 45.0 : 0;
       const extraServices =
         (qualityCheck ? 2.5 : 0) + (postInvoice ? 1.5 : 0) + deliveryFee;
-      const totalGross = baseGross + extraServices;
-      const totalNet = totalGross / 1.19;
+      const totalNet = baseNet + extraServices;
+      const vatTotal = totalNet * 0.19;
+      const totalGross = totalNet + vatTotal;
       setPricing({
         net: parseFloat(totalNet.toFixed(2)),
-        vat: parseFloat((totalGross - totalNet).toFixed(2)),
+        vat: parseFloat(vatTotal.toFixed(2)),
         gross: parseFloat(totalGross.toFixed(2)),
       });
       return;
@@ -921,11 +962,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
     const extraServices = checkFee + invoiceFee + deliveryFee + grommetsFee;
 
     if (product.isPresetOnly && activePreset?.tierPrices && activePreset.tierPrices[quantity] !== undefined) {
-      // Direct Gesamtpreis matrix (values are gross inklusive 19% MwSt)
-      const baseGrossTier = activePreset.tierPrices[quantity] * materialFactor;
-      const totalGross = baseGrossTier + extraServices;
-      const totalNet = totalGross / 1.19;
-      const totalVat = totalGross - totalNet;
+      // Direct tier matrix (values treated as NET, zzgl. MwSt.)
+      const baseNetTier = activePreset.tierPrices[quantity] * materialFactor;
+      const totalNet = baseNetTier + extraServices;
+      const totalVat = totalNet * 0.19;
+      const totalGross = totalNet + totalVat;
 
       setPricing({
         net: parseFloat(totalNet.toFixed(2)),
@@ -975,7 +1016,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
         gross: parseFloat(grossTotal.toFixed(2)),
       });
     }
-  }, [width, height, quantity, selectedMaterial, qualityCheck, postInvoice, delivery, hasGrommets, product, isClothingProduct, selectedVariation]);
+  }, [width, height, quantity, selectedMaterial, qualityCheck, postInvoice, delivery, hasGrommets, product, isClothingProduct, isSizeMatrix, clothingLines, selectedVariation]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = e.target.files?.[0];
@@ -1046,13 +1087,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
   const handleAddToCart = () => {
     // Clothing / variable products: the variation defines the real price.
     if (isClothingProduct) {
-      const missing = (product.attributes || []).find((attribute) => !selectedAttributes[attribute.name]);
-      if (missing) {
-        alert(`Bitte wählen Sie eine Option für "${missing.label}".`);
-        return;
-      }
-      if (!selectedVariation) {
-        alert("Diese Kombination ist leider nicht verfügbar. Bitte wählen Sie eine andere Variante.");
+      const missingNonSize = (isSizeMatrix ? nonSizeAttributes : (product.attributes || [])).find(
+        (attribute) => !selectedAttributes[attribute.name]
+      );
+      if (missingNonSize) {
+        alert(`Bitte wählen Sie eine Option für "${missingNonSize.label}".`);
         return;
       }
       if (sections.isVisible("upload") && !file) {
@@ -1066,6 +1105,71 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       if (wantsBack && !backFile) {
         setBackFileError("Bitte laden Sie die Rückseiten-Datei hoch oder wählen Sie nur Vorderseite.");
         document.getElementById("back-uploader-section")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+
+      // Multi-size matrix: one shared upload, one cart line per selected size.
+      if (isSizeMatrix && sizeAttribute) {
+        if (clothingLines.length === 0) {
+          alert("Bitte geben Sie mindestens bei einer Größe eine Stückzahl ein.");
+          return;
+        }
+        const invalidLine = clothingLines.find((l) => !l.variation);
+        if (invalidLine) {
+          alert(`Die Kombination für Größe ${invalidLine.size} ist nicht verfügbar. Bitte prüfen Sie Ihre Auswahl.`);
+          return;
+        }
+        const oosLine = clothingLines.find((l) => l.variation?.stockStatus === "OUT_OF_STOCK");
+        if (oosLine) {
+          alert(`Die Größe ${oosLine.size} ist derzeit nicht auf Lager. Bitte passen Sie die Mengen an.`);
+          return;
+        }
+
+        clothingLines.forEach((line) => {
+          const variation = line.variation!;
+          const lineNet = variation.price * line.qty;
+          const lineVat = lineNet * 0.19;
+          const lineGross = lineNet + lineVat;
+          const attrs = { ...selectedAttributes, [sizeAttribute.name]: line.size };
+          addToCart({
+            databaseId: product.databaseId,
+            productSlug: slug,
+            productName: product.name,
+            productImage: variation.image || product.image || PRODUCT_IMAGE_FALLBACK,
+            config: {
+              width: 0,
+              height: 0,
+              quantity: line.qty,
+              material: (product.attributes || [])
+                .map((attribute) => `${attribute.label}: ${attrs[attribute.name] || ""}`)
+                .filter((entry) => !entry.endsWith(": "))
+                .join(", "),
+              qualityCheck,
+              postInvoice,
+              delivery,
+              fileName: file?.name || "Kein Upload",
+              fileSize: file?.size || "0 MB",
+              fileUrl: file?.url || "",
+              variationId: variation.databaseId,
+              attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })),
+              sides: wantsBack ? "both" : "front",
+              backFileName: wantsBack ? backFile?.name : undefined,
+              backFileSize: wantsBack ? backFile?.size : undefined,
+              backFileUrl: wantsBack ? backFile?.url : undefined,
+            },
+            pricing: {
+              net: parseFloat(lineNet.toFixed(2)),
+              vat: parseFloat(lineVat.toFixed(2)),
+              gross: parseFloat(lineGross.toFixed(2)),
+            },
+          });
+        });
+        router.push("/cart");
+        return;
+      }
+
+      if (!selectedVariation) {
+        alert("Diese Kombination ist leider nicht verfügbar. Bitte wählen Sie eine andere Variante.");
         return;
       }
       if (selectedVariation.stockStatus === "OUT_OF_STOCK") {
@@ -1111,11 +1215,17 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
       const maxW = product.maxWidth || 300;
       const minH = product.minHeight || 2;
       const maxH = product.maxHeight || 300;
+      const w = Number(widthInput);
+      const h = Number(heightInput);
+      const validW = Number.isFinite(w) ? Math.min(maxW, Math.max(minW, w)) : NaN;
+      const validH = Number.isFinite(h) ? Math.min(maxH, Math.max(minH, h)) : NaN;
 
-      if (width < minW || width > maxW || height < minH || height > maxH) {
+      if (!Number.isFinite(validW) || !Number.isFinite(validH) || widthInput === "" || heightInput === "") {
         alert(`Geben Sie gültige Maße ein:\nBreite: zwischen ${minW} und ${maxW} cm\nHöhe: zwischen ${minH} und ${maxH} cm`);
         return;
       }
+      if (validW !== width) { setWidth(validW); setWidthInput(String(validW)); }
+      if (validH !== height) { setHeight(validH); setHeightInput(String(validH)); }
     }
 
     // 2. Validation for Design Upload (only when the upload section is shown)
@@ -1279,17 +1389,15 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           </div>
 
           {/* Clothing options (variable products: colour / size / finishing / sides) */}
-          {isClothingProduct && product.attributes && product.attributes.length > 0 && (
+          {isClothingProduct && (product.attributes?.length ?? 0) > 0 && (
             <div className="flex flex-col gap-6">
-              {product.attributes.map((attribute) => {
+              {(isSizeMatrix ? nonSizeAttributes : (product.attributes || [])).map((attribute) => {
                 const isColor = /farbe|color|colour/i.test(attribute.name + " " + attribute.label);
                 const selected = selectedAttributes[attribute.name] || "";
                 return (
                   <div key={attribute.name} className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-foreground font-bold text-sm">
-                        {attribute.label}
-                      </h3>
+                      <h3 className="text-foreground font-bold text-sm">{attribute.label}</h3>
                       {selected && (
                         <span className="text-[11px] text-slate-500 font-semibold">
                           Ausgewählt: <span className="text-foreground">{swatchLabel(selected)}</span>
@@ -1307,9 +1415,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                             <button
                               key={option}
                               type="button"
-                              onClick={() =>
-                                setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))
-                              }
+                              onClick={() => setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))}
                               className={`group flex flex-col items-center gap-2 rounded-xl border p-2 transition-all cursor-pointer ${
                                 active ? "border-primary bg-primary/5 shadow-sm" : "border-[#e7e8e9] hover:border-primary"
                               }`}
@@ -1343,13 +1449,9 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                             <button
                               key={option}
                               type="button"
-                              onClick={() =>
-                                setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))
-                              }
+                              onClick={() => setSelectedAttributes((prev) => ({ ...prev, [attribute.name]: option }))}
                               className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                                active
-                                  ? "bg-primary text-white border-primary shadow-sm"
-                                  : "bg-white text-foreground border-[#e7e8e9] hover:border-primary"
+                                active ? "bg-primary text-white border-primary shadow-sm" : "bg-white text-foreground border-[#e7e8e9] hover:border-primary"
                               }`}
                             >
                               <span>{option}</span>
@@ -1367,9 +1469,77 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                 );
               })}
 
+              {/* Multi-size quantity matrix: choose qty per size in one screen */}
+              {isSizeMatrix && sizeAttribute && (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-foreground font-bold text-sm">{sizeAttribute.label} &amp; Stückzahl</h3>
+                    <span className="text-[11px] text-slate-500 font-semibold">
+                      Gesamt: <span className="text-foreground">{clothingMatrixTotalQty} Stück</span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">Menge pro Größe eingeben – ein Logo-Upload gilt für die gesamte Bestellung.</p>
+                  <div className="border border-[#e7e8e9] rounded-xl overflow-hidden">
+                    <div className="grid grid-cols-[1fr_120px_120px] gap-2 bg-[#f8f9fa] px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <span>Größe</span><span className="text-right">Preis/Stk (netto)</span><span className="text-right">Menge</span>
+                    </div>
+                    <div className="divide-y divide-[#e7e8e9]">
+                      {sizeAttribute.options.map((size) => {
+                        const selection = { ...selectedAttributes, [sizeAttribute.name]: size };
+                        const variation = findVariation(variations, selection);
+                        const qty = sizeQuantities[size] ?? 0;
+                        const oos = variation?.stockStatus === "OUT_OF_STOCK";
+                        const missingColor = nonSizeAttributes.some((a) => !selectedAttributes[a.name]);
+                        return (
+                          <div key={size} className={`grid grid-cols-[1fr_120px_120px] gap-2 items-center px-4 py-2.5 ${qty > 0 ? "bg-primary/5" : "bg-white"}`}>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-foreground">{size}</span>
+                              {oos && <span className="text-[9px] font-bold text-red-500">Nicht verfügbar</span>}
+                            </div>
+                            <div className="text-right text-xs text-slate-500 font-semibold">
+                              {variation ? formatEuro(variation.price) : (missingColor ? "–" : "n/a")}
+                            </div>
+                            <div className="flex justify-end">
+                              <input
+                                type="number"
+                                min={0}
+                                max={999}
+                                disabled={oos}
+                                value={qty === 0 ? "" : qty}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  const n = raw === "" ? 0 : Math.max(0, Math.floor(Number(raw)));
+                                  setSizeQuantities((prev) => ({ ...prev, [size]: n }));
+                                }}
+                                className="precision-input w-20 text-center py-1.5 disabled:opacity-40"
+                                title={!variation ? "Bitte zuerst Farbe/Veredelung/Druckseite wählen" : undefined}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {clothingLines.length > 0 && (
+                    <div className="rounded-xl border border-[#e7e8e9] bg-[#f8f9fa] p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-xs text-slate-600 font-semibold">
+                        {clothingLines.map((l) => `${l.qty}× ${l.size}`).join(", ")}
+                      </div>
+                      <div className="text-right">
+                        <span className="text-lg font-black text-foreground">{formatEuro(clothingMatrixTotalNet)}</span>
+                        <span className="text-[10px] text-slate-400 block font-semibold">Summe netto zzgl. MwSt. ({clothingMatrixTotalQty} Stück)</span>
+                      </div>
+                    </div>
+                  )}
+                  {clothingLines.some((l) => !l.variation) && (
+                    <p className="text-xs font-semibold text-amber-700">Bitte wählen Sie zuerst Farbe/Veredelung/Druckseite, damit die Größenpreise verfügbar sind.</p>
+                  )}
+                </div>
+              )}
 
-
-              {/* Selected variant summary */}
+              {/* Selected variant summary (single-variant clothing only) */}
+              {!isSizeMatrix && (
               <div className={`rounded-xl border p-4 ${selectedVariation ? "bg-[#f8f9fa] border-[#e7e8e9]" : "bg-amber-50 border-amber-200"}`}>
                 {selectedVariation ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1377,12 +1547,11 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ausgewählte Variante</span>
                       <span className="text-xs font-semibold text-foreground">
                         {Object.entries(selectedAttributes).map(([name, value]) => `${name}: ${swatchLabel(value)}`).join(" · ")}
-
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-lg font-black text-foreground">{formatEuro(clothingUnitGross)}</span>
-                      <span className="text-[10px] text-slate-400 block font-semibold">pro Stück, brutto</span>
+                      <span className="text-lg font-black text-foreground">{formatEuro(clothingUnitNet)}</span>
+                      <span className="text-[10px] text-slate-400 block font-semibold">pro Stück, netto zzgl. MwSt.</span>
                     </div>
                   </div>
                 ) : (
@@ -1394,6 +1563,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   <p className="text-xs font-semibold text-red-600 mt-3">Diese Variante ist derzeit nicht auf Lager. Bitte wählen Sie eine andere Kombination.</p>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -1412,6 +1582,8 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                     onClick={() => {
                       setWidth(preset.w);
                       setHeight(preset.h);
+                      setWidthInput(String(preset.w));
+                      setHeightInput(String(preset.h));
                     }}
                     className={`p-4 rounded-xl text-center border transition-all cursor-pointer ${
                       width === preset.w && height === preset.h
@@ -1442,8 +1614,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                     type="number"
                     min={product.minWidth || 2}
                     max={product.maxWidth || 300}
-                    value={width}
-                    onChange={(e) => setWidth(parseInt(e.target.value) || 0)}
+                    value={widthInput}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setWidthInput(v);
+                      if (v === "") return;
+                      const n = Number(v);
+                      if (Number.isFinite(n)) setWidth(n);
+                    }}
+                    onBlur={() => {
+                      const minW = product.minWidth || 2;
+                      const maxW = product.maxWidth || 300;
+                      const n = Number(widthInput);
+                      const clamped = !Number.isFinite(n) || widthInput === "" ? minW : Math.min(maxW, Math.max(minW, n));
+                      setWidth(clamped);
+                      setWidthInput(String(clamped));
+                    }}
                     className="precision-input"
                   />
                 </div>
@@ -1460,8 +1646,22 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                     type="number"
                     min={product.minHeight || 2}
                     max={product.maxHeight || 300}
-                    value={height}
-                    onChange={(e) => setHeight(parseInt(e.target.value) || 0)}
+                    value={heightInput}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setHeightInput(v);
+                      if (v === "") return;
+                      const n = Number(v);
+                      if (Number.isFinite(n)) setHeight(n);
+                    }}
+                    onBlur={() => {
+                      const minH = product.minHeight || 2;
+                      const maxH = product.maxHeight || 300;
+                      const n = Number(heightInput);
+                      const clamped = !Number.isFinite(n) || heightInput === "" ? minH : Math.min(maxH, Math.max(minH, n));
+                      setHeight(clamped);
+                      setHeightInput(String(clamped));
+                    }}
                     className="precision-input"
                   />
                 </div>
@@ -1518,14 +1718,23 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   <h3 className="text-foreground font-bold text-sm">
                     {sections.numbers.get("quantity")}. {isClothingProduct ? "Stückzahl" : "Bestellmenge & Staffelpreise"}
                   </h3>
-                  {isClothingProduct && selectedVariation && (
+                  {isClothingProduct && !isSizeMatrix && selectedVariation && (
                     <p className="text-[11px] text-slate-500 mt-1">
-                      {formatEuro(clothingUnitGross)} pro Stück × {quantity} = <span className="font-semibold text-foreground">{formatEuro(clothingTotalGross)}</span>
+                      {formatEuro(clothingUnitNet)} pro Stück (netto) × {quantity} = <span className="font-semibold text-foreground">{formatEuro(clothingTotalNet)} netto</span>
+                    </p>
+                  )}
+                  {isClothingProduct && isSizeMatrix && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Größenmatrix oben nutzen – Gesamtmenge: <span className="font-semibold text-foreground">{clothingMatrixTotalQty} Stück</span>
                     </p>
                   )}
                 </div>
-                
-                {(product.hideStaffelpreise || isClothingProduct) ? (
+
+                {isClothingProduct && isSizeMatrix ? (
+                  <div className="text-xs text-slate-500 font-semibold bg-[#f8f9fa] border border-[#e7e8e9] rounded-xl p-3">
+                    Die Mengen pro Größe wählen Sie direkt in der Matrix oben. Ein Logo-Upload gilt für die gesamte Bestellung.
+                  </div>
+                ) : (product.hideStaffelpreise || isClothingProduct) ? (
                   /* Simple direct input for small individual quantities (Type 1 and Type 2) */
                   <div className="flex items-center gap-3 mt-1">
                     <div className="flex flex-col">
@@ -1729,7 +1938,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                   </h3>
                   {isClothingProduct && (
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Laden Sie Ihr Logo für die Vorderseite hoch (PDF, PNG oder JPG). Wenn Sie die Option „Vorder- &amp; Rückseite“ gewählt haben, können Sie unten eine zweite Datei für die Rückseite hinzufügen.
+                      Ein Logo-Upload gilt für die gesamte Bestellung (alle ausgewählten Größen). Wenn Sie „Vorder- &amp; Rückseite“ gewählt haben, können Sie unten eine zweite Datei für die Rückseite hinzufügen.
                     </p>
                   )}
                 </div>
@@ -1872,17 +2081,19 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
 
           {/* Pricing Engine Summary Box */}
           <div id="pricing-summary" className="p-6 rounded-2xl bg-[#f8f9fa] border border-[#e7e8e9] flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-            <div className="flex flex-col">
-              <div className="flex flex-col">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Estimated Subtotal:</span>
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Preis (netto, zzgl. MwSt.)</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-xl md:text-2xl font-black text-foreground">{pricing.net.toFixed(2)} €</span>
+                <span className="text-xs text-slate-400 font-semibold">Netto</span>
               </div>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl md:text-3xl font-black text-foreground">{pricing.gross.toFixed(2)} €</span>
-                <span className="text-xs text-slate-400 font-semibold">Brutto (inkl. 19% MwSt.)</span>
+              <div className="mt-1 text-xs text-slate-500 font-semibold">
+                zzgl. 19% MwSt.: {pricing.vat.toFixed(2)} €
               </div>
-              <span className="text-xs text-slate-500 font-semibold mt-1">
-                Netto: {pricing.net.toFixed(2)} € | MwSt.: {pricing.vat.toFixed(2)} €
-              </span>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Gesamtpreis (inkl. MwSt.)</span>
+                <span className="text-base font-extrabold text-foreground">{pricing.gross.toFixed(2)} €</span>
+              </div>
             </div>
 
             <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
@@ -1893,7 +2104,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
                 className="w-full md:w-auto flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-[#b40065] hover:bg-[#db1f7f] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm hover:shadow-lg transition-all transform active:scale-95 cursor-pointer"
               >
                 <ShoppingCart className="w-4 h-4" />
-                In den Warenkorb
+                IN DEN WARENKORB
               </button>
             </div>
           </div>
@@ -1922,9 +2133,15 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             className="text-left min-w-0"
             title="Zur Preisübersicht springen"
           >
-            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Gesamt (Brutto)</div>
-            <div className="text-lg md:text-xl font-black text-foreground leading-tight">{pricing.gross.toFixed(2)} €</div>
-            <div className="text-[10px] text-slate-500 font-semibold truncate">Netto {pricing.net.toFixed(2)} € · MwSt. {pricing.vat.toFixed(2)} €</div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Preis (netto)</span>
+              <span className="text-sm font-extrabold text-foreground">{pricing.net.toFixed(2)} €</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Gesamtpreis (inkl. MwSt.)</span>
+              <span className="text-lg md:text-xl font-black text-foreground leading-tight">{pricing.gross.toFixed(2)} €</span>
+            </div>
+            <div className="text-[10px] text-slate-500 font-semibold truncate">zzgl. 19% MwSt.: {pricing.vat.toFixed(2)} €</div>
           </button>
           <button
             onClick={handleAddToCart}
@@ -1933,8 +2150,7 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#b40065] hover:bg-[#db1f7f] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm shadow-sm"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span className="hidden sm:inline">In den Warenkorb</span>
-            <span className="sm:hidden">In den Warenkorb</span>
+            <span>IN DEN WARENKORB</span>
           </button>
         </div>
       </div>
