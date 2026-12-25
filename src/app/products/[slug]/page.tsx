@@ -829,7 +829,6 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             toPlainText(wpProduct.description) || toPlainText(wpProduct.shortDescription),
           category: wpProduct.productCategories?.nodes?.[0]?.name || undefined,
           image: wpProduct.image?.sourceUrl || undefined,
-          thumbnails: wpProduct.galleryImages?.nodes?.map((g: any) => g.src).filter(Boolean) || [],
           // A variable product without photos must not inherit the stock photo
           // of the generic fallback product.
           ...(wpProduct.image?.sourceUrl

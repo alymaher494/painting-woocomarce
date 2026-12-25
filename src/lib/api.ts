@@ -182,11 +182,6 @@ const PRODUCT_FIELDS = `
   image {
     sourceUrl
   }
-  galleryImages {
-    nodes {
-      src
-    }
-  }
   productCategories {
     nodes {
       name
