@@ -459,7 +459,7 @@ export async function getProductGalleryImages(slug: string): Promise<string[]> {
           product(id: $slug, idType: SLUG) {
             galleryImages {
               nodes {
-                src
+                sourceUrl
               }
             }
           }
@@ -470,7 +470,7 @@ export async function getProductGalleryImages(slug: string): Promise<string[]> {
     const nodes = data?.product?.galleryImages?.nodes;
     if (Array.isArray(nodes)) {
       return nodes
-        .map((g: any) => g?.src)
+        .map((g: any) => g?.sourceUrl)
         .filter(Boolean);
     }
     return [];
