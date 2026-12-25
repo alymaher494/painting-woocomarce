@@ -447,3 +447,35 @@ export async function getProductVariations(slug: string) {
 
   return collected;
 }
+
+// Safe, standalone fetch for product gallery images.
+// Uses its own query so a missing `galleryImages` field in WPGraphQL cannot
+// break the main product query. Returns [] on any error or missing field.
+export async function getProductGalleryImages(slug: string): Promise<string[]> {
+  try {
+    const data = await fetchAPI(
+      `
+        query GetProductGallery($slug: ID!) {
+          product(id: $slug, idType: SLUG) {
+            galleryImages {
+              nodes {
+                src
+              }
+            }
+          }
+        }
+      `,
+      { variables: { slug } }
+    );
+    const nodes = data?.product?.galleryImages?.nodes;
+    if (Array.isArray(nodes)) {
+      return nodes
+        .map((g: any) => g?.src)
+        .filter(Boolean);
+    }
+    return [];
+  } catch {
+    // galleryImages not registered in WPGraphQL schema or other error
+    return [];
+  }
+}

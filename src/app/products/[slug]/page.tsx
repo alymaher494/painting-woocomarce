@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Upload, HelpCircle, FileText, ShoppingCart, ShieldAlert, Shirt } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { getWooProductBySlug, getProductVariations } from "@/lib/api";
+import { getWooProductBySlug, getProductGalleryImages, getProductVariations } from "@/lib/api";
 import { toPlainText } from "@/lib/text";
 import {
   PRODUCT_IMAGE_FALLBACK,
@@ -714,6 +714,9 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
           setSelectedAttributes({});
         }
 
+        // Fetch product gallery images safely (won't break if field missing in WPGraphQL)
+        const galleryImages = await getProductGalleryImages(liveSlug);
+
         const metaMap: Record<string, unknown> = {};
         wpProduct.metaData?.forEach((meta: { key: string; value: unknown }) => {
           metaMap[meta.key] = meta.value;
@@ -835,8 +838,13 @@ export default function ProductDetailPage({ params }: { params: Promise<Params> 
             ? {}
             : {
                 image: PRODUCT_IMAGE_FALLBACK,
-                thumbnails: [PRODUCT_IMAGE_FALLBACK],
               }),
+          thumbnails:
+            galleryImages.length > 0
+              ? galleryImages
+              : wpProduct.image?.sourceUrl
+                ? []
+                : [PRODUCT_IMAGE_FALLBACK],
           databaseId: wpProduct.databaseId ?? undefined,
           productType: wpProduct.type || undefined,
           attributes: Array.isArray(wpProduct.attributes?.nodes)
